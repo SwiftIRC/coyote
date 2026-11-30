@@ -436,3 +436,8 @@ browser in the call to watch the result.
 121. **Headset out mid-call.** Unplug a wired headset or turn off a Bluetooth one during a
      call: the Output and Microphone lists drop it, nothing stays ticked that's gone, and
      the call carries on through the phone (and stays muted if it was muted).
+122. **Headset out, Android.** Join with Bluetooth earbuds connected, then turn them off
+     mid-call. Video call: audio moves to the speaker and the controls still come back
+     on a tap, wherever your hand is. Audio-only call: audio moves to the earpiece and
+     the screen turns off at your ear. Turn the camera on while on the earpiece: the
+     screen no longer blanks near your face; turn it off again: it does.

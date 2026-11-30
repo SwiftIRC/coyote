@@ -9,7 +9,7 @@ import { gridColumns } from "../../core/grid";
 import { selfMirrored, toggleFlip } from "../../core/mirror";
 import { PIP_OFF, pipOthers, pipParams, pipTile, runPipAction } from "../../core/pip";
 import { gridTiles, viewedFor, type Viewing } from "../../core/tiles";
-import { selectInput, selectOutput, startCallAudio, stopCallAudio, watchRoutes } from "../../native/audioRoute";
+import { selectInput, selectOutput, setCallVideo, startCallAudio, stopCallAudio, watchRoutes } from "../../native/audioRoute";
 import { setImmersive } from "../../native/immersive";
 import { setPip, watchPip, watchPipActions } from "../../native/pip";
 import { useCall } from "../CallContext";
@@ -169,6 +169,10 @@ export function Call() {
       startCallAudio(call()?.systemCallId ?? "", state.camera).catch(warn("call audio"));
     }
   }, [state?.phase, state?.camera, call]);
+  const cameraOn = !!state?.camera;
+  useEffect(() => {
+    if (audioStarted.current) setCallVideo(cameraOn);
+  }, [cameraOn]);
 
   // A requested output or microphone switch: settled by the next report that selects
   // it, failed when it vanishes, the platform rejects it, or 5 s pass.

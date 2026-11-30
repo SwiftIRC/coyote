@@ -243,7 +243,7 @@ test("CoyoteAudioRoute routes only through Telecom and reads Telecom's real stat
   const app = path.join(__dirname, "..");
   const dir = path.join(app, "android", "app", "src", "main", "java", "net", "swiftirc", "coyote");
   const kt = fs.readFileSync(path.join(dir, "CoyoteAudioRouteModule.kt"), "utf8");
-  expect(exportedNames(kt).sort()).toEqual(["addListener", "removeListeners", "routes", "select", "start", "stop"]);
+  expect(exportedNames(kt).sort()).toEqual(["addListener", "removeListeners", "routes", "select", "setVideo", "start", "stop"]);
   expect(kt).toContain('"CoyoteAudioRoutes"');
   expect(kt).not.toMatch(/setSpeakerphoneOn|setCommunicationDevice|startBluetoothSco|setMode\(/);
   // Mute pushes a synthetic CallAudioState through callkeep; never route from it.
