@@ -10,22 +10,33 @@ const { CoyoteAudioRoute } = NativeModules;
 let mode: "idle" | "telecom" | "fallback" | "ios" = "idle";
 // Bumped by every start/stop; a start that finds it moved on was left mid-way.
 let token = 0;
+// The camera as last reported, so a change while start is still attaching isn't lost.
+let videoNow = false;
 
 // Video calls start on the speaker, audio-only on the earpiece; a connected headset
 // takes precedence.
 export async function startCallAudio(callId: string, video: boolean): Promise<void> {
   const mine = ++token;
+  videoNow = video;
   if (Platform.OS === "android" && CoyoteAudioRoute) {
     const ok: boolean = await CoyoteAudioRoute.start(callId, video).catch(() => false);
     if (mine !== token) return;
     if (ok) {
       mode = "telecom";
+      if (videoNow !== video) CoyoteAudioRoute.setVideo(videoNow);
       return;
     }
   }
   mode = Platform.OS === "android" ? "fallback" : "ios";
   InCallManager.start({ media: video ? "video" : "audio", auto: true });
   InCallManager.setKeepScreenOn(true);
+}
+
+// The camera went on or off mid-call. Android/Telecom: the earpiece's proximity
+// screen-off follows (audio-only only), as does where a lost headset falls back to.
+export function setCallVideo(video: boolean): void {
+  videoNow = video;
+  if (mode === "telecom") CoyoteAudioRoute?.setVideo(video);
 }
 
 export function stopCallAudio(): void {

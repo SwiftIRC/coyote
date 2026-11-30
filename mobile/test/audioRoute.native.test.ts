@@ -12,6 +12,7 @@ function load(os: "ios" | "android", opts: { module?: boolean; start?: () => Pro
     select: jest.fn(async () => undefined),
     selectInput: jest.fn(async () => undefined),
     resetInput: jest.fn(),
+    setVideo: jest.fn(),
   };
   const icm = {
     start: jest.fn(), stop: jest.fn(), setKeepScreenOn: jest.fn(),
@@ -195,4 +196,28 @@ test("Android: leaving the call has no preferred microphone to clear", async () 
   await t.mod.startCallAudio("c1", false);
   t.mod.stopCallAudio();
   expect(t.native.resetInput).not.toHaveBeenCalled();
+});
+
+test("Android: camera changes reach the Telecom module, including one made while it attaches", async () => {
+  let attach: (ok: boolean) => void = () => {};
+  const t = load("android", { start: () => new Promise<boolean>((r) => { attach = r; }) });
+  const setVideo = t.native.setVideo;
+  const started = t.mod.startCallAudio("c1", true);
+  t.mod.setCallVideo(false); // camera off before Telecom attached
+  expect(setVideo).not.toHaveBeenCalled();
+  attach(true);
+  await started;
+  expect(setVideo).toHaveBeenLastCalledWith(false);
+  t.mod.setCallVideo(true);
+  expect(setVideo).toHaveBeenLastCalledWith(true);
+});
+
+test("setCallVideo does nothing on the incall-manager fallback or iOS", async () => {
+  for (const os of ["android", "ios"] as const) {
+    const t = load(os, { start: async () => false });
+    const setVideo = t.native.setVideo;
+    await t.mod.startCallAudio("c1", true);
+    t.mod.setCallVideo(false);
+    expect(setVideo).not.toHaveBeenCalled();
+  }
 });

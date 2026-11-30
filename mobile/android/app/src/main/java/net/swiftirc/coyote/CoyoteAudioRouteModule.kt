@@ -40,6 +40,9 @@ class CoyoteAudioRouteModule(private val ctx: ReactApplicationContext) :
   private var conn: VoiceConnection? = null
   private var video = false
   private var initialDone = false
+  // The headset last in use, until it goes away or the user picks an output. Telecom
+  // reports the new selection and the shorter list separately, in either order.
+  private var headset: Output? = null
   private var proximity: PowerManager.WakeLock? = null
 
   @ReactMethod
@@ -49,6 +52,7 @@ class CoyoteAudioRouteModule(private val ctx: ReactApplicationContext) :
       val g = ++gen
       this.video = video
       initialDone = false
+      headset = null
       val deadline = SystemClock.uptimeMillis() + CONNECTION_WAIT_MS
       fun attempt() {
         if (g != gen) {
@@ -69,6 +73,16 @@ class CoyoteAudioRouteModule(private val ctx: ReactApplicationContext) :
     }
   }
 
+  // The camera turned on or off: the proximity lock follows (never with video, where
+  // the phone is held in front of you, not at your ear).
+  @ReactMethod
+  fun setVideo(video: Boolean) {
+    main.post {
+      this.video = video
+      if (conn != null) changed()
+    }
+  }
+
   @ReactMethod
   fun stop() {
     main.post {
@@ -86,7 +100,12 @@ class CoyoteAudioRouteModule(private val ctx: ReactApplicationContext) :
   fun select(id: String, promise: Promise) {
     main.post {
       val c = conn
-      if (c == null) promise.reject("no-call", "No call audio to route") else selectOn(c, id, promise)
+      if (c == null) {
+        promise.reject("no-call", "No call audio to route")
+        return@post
+      }
+      headset = null // the user's choice stands
+      selectOn(c, id, promise)
     }
   }
 
@@ -116,29 +135,46 @@ class CoyoteAudioRouteModule(private val ctx: ReactApplicationContext) :
     if (VoiceConnection.audioRouteListener === this) VoiceConnection.audioRouteListener = null
     if (conn != null) setKeepScreenOn(false)
     conn = null
+    headset = null
     setProximity(false)
   }
 
-  // After every report: tell JS, follow the earpiece, apply the starting output once.
+  // After every report: tell JS, follow the earpiece, apply the starting output once,
+  // and pick the phone's own output again when the headset in use goes away.
   private fun changed() {
     val outs = outputs()
     val sel = selectedId()
+    val cur = outs.firstOrNull { it.id == sel }
+    if (cur != null && isHeadset(cur)) headset = cur
+    val gone = headset?.takeIf { h -> outs.none { it.id == h.id } }
     emit(toMap(outs, sel))
-    setProximity(outs.firstOrNull { it.id == sel }?.kind == "earpiece")
+    setProximity(cur?.kind == "earpiece" && !video)
+    val c = conn ?: return
     if (!initialDone && outs.isNotEmpty()) {
       initialDone = true
       val want = initialOutput(outs)
-      val c = conn
-      if (want != null && want != sel && c != null) selectOn(c, want, null)
+      if (want != null && want != sel) selectOn(c, want, null)
+      return
+    }
+    // Telecom falls back to the earpiece, even in a video call: use the same rule as
+    // at the start. Another headset it moved to is kept.
+    if (gone != null && cur != null && !isHeadset(cur)) {
+      headset = null
+      val want = builtInOutput(outs)
+      if (want != sel) selectOn(c, want, null)
     }
   }
 
-  // A connected headset keeps Telecom's choice; otherwise video starts on the
-  // speaker and audio-only on the earpiece (speaker when there is none, e.g. tablets).
-  private fun initialOutput(outs: List<Output>): String? {
-    if (outs.any { it.kind == "wired" || it.kind == "bluetooth" }) return null
-    return if (!video && outs.any { it.kind == "earpiece" }) "earpiece" else "speaker"
-  }
+  // A connected headset keeps Telecom's choice; otherwise the phone's own output.
+  private fun initialOutput(outs: List<Output>): String? =
+    if (outs.any { isHeadset(it) }) null else builtInOutput(outs)
+
+  // Video on the speaker, audio-only on the earpiece (speaker when there is none, e.g.
+  // tablets).
+  private fun builtInOutput(outs: List<Output>): String =
+    if (!video && outs.any { it.kind == "earpiece" }) "earpiece" else "speaker"
+
+  private fun isHeadset(o: Output) = o.kind == "wired" || o.kind == "bluetooth"
 
   private fun outputs(): List<Output> {
     val c = conn ?: return emptyList()
