@@ -216,3 +216,48 @@ test("stop() stops listening for device changes", async () => {
   await tick();
   assert.deepEqual(events, []);
 });
+
+// The device menus mark media.micDevice / cameraDevice. With noise suppression or a
+// background effect on, the published track is synthetic (no deviceId), which used
+// to leave the menu showing the first entry as if the choice had been forgotten.
+test("micDevice names the real mic while noise suppression is on", async () => {
+  const mic = new FakeTrack("audio", "usb-mic");
+  mic.label = "USB Mic";
+  grants.push(new FakeStream([mic]), new FakeStream([new FakeTrack("video")]));
+  const media = new Media();
+  await media.start();
+  media._buildNoiseGraph = async () => new FakeTrack("audio", "");
+  await media.setNoiseSuppression(true);
+  assert.equal(media.micTrack.getSettings().deviceId, "");
+  assert.deepEqual(media.micDevice, { id: "usb-mic", label: "USB Mic" });
+  media.stop();
+});
+
+test("cameraDevice names the real camera under a background effect", async () => {
+  const { media, cam } = await started();
+  const composite = new FakeTrack("video", "");
+  media.stream.removeTrack(cam);
+  media.stream.addTrack(composite);
+  media._rawCameraTrack = cam;
+  assert.equal(media.cameraDevice.id, "video-1");
+  media.stop();
+});
+
+test("start() finds a saved device by name when its id has changed", async () => {
+  devices = [
+    { kind: "audioinput", deviceId: "default", label: "Default" },
+    { kind: "audioinput", deviceId: "new-id", label: "USB Mic" },
+  ];
+  const asked = [];
+  const real = mediaDevices.getUserMedia;
+  mediaDevices.getUserMedia = async (c) => {
+    asked.push(c);
+    return real(c);
+  };
+  grants.push(new FakeStream([new FakeTrack("audio", "new-id")]), new FakeStream([new FakeTrack("video")]));
+  const media = new Media();
+  await media.start({ micId: "old-id", micLabel: "USB Mic" });
+  mediaDevices.getUserMedia = real;
+  assert.deepEqual(asked[0].audio.deviceId, { ideal: "new-id" });
+  media.stop();
+});

@@ -536,6 +536,22 @@ To reproduce the no-WebGL state, launch Chrome with `--disable-gpu`, or turn off
       **Verdict:** it works normally, and a previously saved preference is still
       there — the unsupported state must never have been persisted over it.
 
+## Chosen mic and speaker are remembered
+
+- [ ] In the lobby, pick a mic that isn't the default and turn noise suppression on.
+      The Microphone list still shows that mic, not the first entry.
+- [ ] In the call, open the mic menu: the same mic is marked. With a background
+      effect on, the camera menu still marks the camera in use.
+- [ ] Pick a speaker in the call, leave, and join again: the lobby and the call both
+      show that speaker, and remote audio plays through it.
+- [ ] Mid-call, unplug the chosen speaker (or turn off the Bluetooth headset): audio
+      moves to the default. Plug it back in: audio goes back to it without touching
+      the menu, and the menu marks it.
+- [ ] Bluetooth headset: pick its mic and its speaker. Audio stays on the headset
+      after the headset switches into call mode (on Linux this changes its ids).
+- [ ] Safari (gives devices new ids each visit): pick a mic and speaker, reload,
+      and both are still selected.
+
 ## Devices plugged in and out mid-call
 
 Needs a USB (or other removable) camera and a removable mic: a USB or Bluetooth

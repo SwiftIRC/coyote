@@ -31,7 +31,7 @@ import { primeAudio, unlockSounds } from "../lib/sounds.js";
 import { shortcutFor } from "../lib/shortcuts.js";
 import { soundboardFromPage, boardButtonState, boardToggleTitle } from "../lib/soundboard.js";
 import { fullscreenSupported, isFullscreen, toggleFullscreen } from "../lib/fullscreen.js";
-import { fillDeviceSelect, trackDeviceId } from "../lib/deviceSelect.js";
+import { fillDeviceSelect, findDevice, labelOf } from "../lib/deviceSelect.js";
 import { BackgroundPicker } from "./background.js";
 import { log } from "../lib/log.js";
 
@@ -102,7 +102,11 @@ export class Controls {
     this._selfHidden = !!loadLayoutPrefs().selfHidden;
 
     // Chosen audio-output device (setSinkId), restored; "" = the browser default output.
-    this._speakerId = loadMediaPrefs().speakerId || "";
+    // _speakerWanted is the saved choice ({id, label}); _speakerId is what is in use
+    // now, which drops to the default while the chosen speaker is unplugged and
+    // returns to it when it is back.
+    this._speakerWanted = { id: loadMediaPrefs().speakerId || "", label: loadMediaPrefs().speakerLabel || "" };
+    this._speakerId = this._speakerWanted.id;
 
     // Current session video caps (tier ids), kept in sync via setQualityState so the op
     // menu — built now or on a mid-call promotion — always reflects the live values.
@@ -237,6 +241,14 @@ export class Controls {
     if (this.grid && this._cols) this.grid.setColumns(this._cols); // apply the restored choice
     if (this.grid) this.grid.setSelfHidden(this._selfHidden); // restore hide-self-view
     if (this.grid && this._speakerId) this.grid.setAudioOutput(this._speakerId); // restore output device
+    // The saved id may have been re-issued since (found again by name), so check it
+    // against the real list once.
+    if (this.grid && this._speakerWanted.label && this.media) {
+      this.media
+        .enumerate()
+        .then((d) => this._followSpeaker(d.speakers || []))
+        .catch(() => {});
+    }
   }
 
   // --- chat panel toggle ---
@@ -849,10 +861,13 @@ export class Controls {
   }
 
   _fillDevices(kind, devices) {
+    this._devices = devices;
+    // Mark the device behind each track, not the track itself: with noise suppression
+    // or a background effect on, the track is synthetic and has no device.
     if (kind === "camera") {
-      fillDeviceSelect(this.cameraSelect, devices.cameras, trackDeviceId(this.media.cameraTrack), "Camera");
+      fillDeviceSelect(this.cameraSelect, devices.cameras, this.media.cameraDevice.id, "Camera");
     } else {
-      fillDeviceSelect(this.micSelect, devices.mics, trackDeviceId(this.media.micTrack), "Microphone");
+      fillDeviceSelect(this.micSelect, devices.mics, this.media.micDevice.id, "Microphone");
       // No active track to read a sink from, so the persisted choice is what gets marked.
       if (this.speakerSelect) fillDeviceSelect(this.speakerSelect, devices.speakers || [], this._speakerId, "Speaker");
     }
@@ -885,17 +900,35 @@ export class Controls {
   _onDevicesChanged(devices) {
     if (!this.media || !devices) return;
     if (this.cameraMenu && !this.cameraMenu.hidden) this._fillDevices("camera", devices);
-    const speakers = devices.speakers || [];
-    // An empty list says nothing (Firefox can list no outputs at all), so only a
-    // non-empty list that lacks the choice counts as "gone".
-    if (this._speakerId && speakers.length > 0 && !speakers.some((d) => d.deviceId === this._speakerId)) {
-      log.info(`[audio output] chosen speaker went away; using the browser default`);
-      this._speakerId = "";
-      if (this.grid) this.grid.setAudioOutput("");
-    }
+    this._devices = devices;
+    this._followSpeaker(devices.speakers || []);
     if (this.micMenu && !this.micMenu.hidden) this._fillDevices("mic", devices);
     if (!this._cameraBusy) this.cameraBtn.disabled = !this.media.cameraAvailable;
     if (!this._micBusy) this.muteBtn.disabled = !this._micUsable();
+  }
+
+  // Keep the output on the chosen speaker whenever it is plugged in (found by id, or
+  // by name if its id was re-issued), and on the browser default while it is not.
+  // An empty list says nothing (Firefox can list no outputs at all), so it changes
+  // nothing.
+  _followSpeaker(speakers) {
+    // Nor does a list without ids (no permission yet): there is nothing to match.
+    if (!this.grid || !speakers.some((d) => d.deviceId)) return;
+    const want = this._speakerWanted;
+    const found = findDevice(speakers, want.id, want.label);
+    if (found && found !== this._speakerId) {
+      log.info(`[audio output] chosen speaker is available; using it`);
+      this._speakerId = found;
+      this.grid.setAudioOutput(found);
+      if (found !== want.id) {
+        this._speakerWanted = { ...want, id: found };
+        saveMediaPrefs({ speakerId: found });
+      }
+    } else if (!found && want.id && this._speakerId) {
+      log.info(`[audio output] chosen speaker went away; using the browser default`);
+      this._speakerId = "";
+      this.grid.setAudioOutput("");
+    }
   }
 
   // Open a mic again after the one in use went away; it comes up live.
@@ -921,7 +954,10 @@ export class Controls {
     if (!this.grid || !this.speakerSelect) return;
     this._speakerId = this.speakerSelect.value;
     this.grid.setAudioOutput(this._speakerId);
-    saveMediaPrefs({ speakerId: this._speakerId }); // remember this output for next time
+    // remember this output for next time (its name too, in case its id changes)
+    const label = labelOf(this._devices && this._devices.speakers, this._speakerId);
+    this._speakerWanted = { id: this._speakerId, label };
+    saveMediaPrefs({ speakerId: this._speakerId, speakerLabel: label });
     this._closeMenus(); // selection made — dismiss the popover
   }
 
@@ -932,7 +968,8 @@ export class Controls {
     if (!this.media || !this.cameraSelect.value) return;
     try {
       await this.media.useDevices({ cameraId: this.cameraSelect.value });
-      saveMediaPrefs({ cameraId: this.cameraSelect.value }); // remember this camera for next time
+      // remember this camera for next time (its name too, in case its id changes)
+      saveMediaPrefs({ cameraId: this.cameraSelect.value, cameraLabel: this.media.cameraDevice.label });
     } catch {
       /* media.js emits its own error event */
     }
@@ -960,7 +997,8 @@ export class Controls {
     if (!this.media || !this.micSelect.value) return;
     try {
       await this.media.useDevices({ micId: this.micSelect.value });
-      saveMediaPrefs({ micId: this.micSelect.value }); // remember this mic for next time
+      // remember this mic for next time (its name too, in case its id changes)
+      saveMediaPrefs({ micId: this.micSelect.value, micLabel: this.media.micDevice.label });
     } catch {
       /* media.js emits its own error event */
     }

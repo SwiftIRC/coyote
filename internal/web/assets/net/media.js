@@ -47,6 +47,7 @@ import { cameraConstraints } from "../lib/videoConstraints.js";
 import { qualityTier, captureTarget } from "../lib/quality.js";
 import { log } from "../lib/log.js";
 import { cameraKey, selfMirrored } from "../lib/facing.js";
+import { findDevice, deviceOf } from "../lib/deviceSelect.js";
 
 export class Media extends EventTarget {
   constructor() {
@@ -250,6 +251,18 @@ export class Media extends EventTarget {
     return (this.stream && this.stream.getVideoTracks()[0]) || null;
   }
 
+  // The DEVICE behind the mic / camera in use, for marking the device menus and
+  // remembering the choice. Not micTrack / cameraTrack: with noise suppression or a
+  // background effect on, those are synthetic tracks with no deviceId, which left the
+  // menus showing the first entry ("Default") as if the choice had been dropped.
+  get micDevice() {
+    return deviceOf(this.stream && this.stream.getAudioTracks()[0]);
+  }
+
+  get cameraDevice() {
+    return deviceOf(this._selfCameraDevice());
+  }
+
   // Whether the local self-view (lobby preview + self tile) is mirrored: a selfie
   // flip for a front camera, none for a rear one, inverted by toggleSelfMirror for
   // the camera it was pressed on. View-only — the published video is never flipped.
@@ -289,7 +302,20 @@ export class Media extends EventTarget {
   // as an `ideal` (not `exact`) deviceId, so a since-removed device falls back to the
   // browser default instead of failing the capture. Resolves with the owned stream;
   // rejects (and emits "error") on failure.
-  async start({ cameraId, micId } = {}) {
+  async start({ cameraId, micId, cameraLabel, micLabel } = {}) {
+    // Browsers can hand out new deviceIds between visits (Safari each session,
+    // Firefox when permission was not remembered, Linux when a Bluetooth headset
+    // changes profile), so a saved id may no longer exist while the same device
+    // does. If permission is already granted the list has labels; find it by name.
+    if (cameraLabel || micLabel) {
+      try {
+        const { cameras, mics } = await this.enumerate();
+        cameraId = findDevice(cameras, cameraId, cameraLabel) || cameraId;
+        micId = findDevice(mics, micId, micLabel) || micId;
+      } catch {
+        /* keep the saved ids */
+      }
+    }
     // Request the mic and camera SEPARATELY (two getUserMedia calls) rather than one
     // {audio, video} request. A combined request rejects wholesale if either device is
     // blocked or absent — so a covered/denied camera would also cost you the mic. Asking

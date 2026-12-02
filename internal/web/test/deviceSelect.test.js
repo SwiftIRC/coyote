@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fillDeviceSelect, trackDeviceId } from "../assets/lib/deviceSelect.js";
+import { fillDeviceSelect, deviceOf, findDevice, labelOf } from "../assets/lib/deviceSelect.js";
 
 // Node has no DOM. fillDeviceSelect's only DOM dependency is
 // document.createElement("option"), so stub just that — no jsdom, no harness.
@@ -80,12 +80,46 @@ test("a device is marked selected when its deviceId matches a non-empty activeId
   assert.equal(select.options[1].selected, true);
 });
 
-test("trackDeviceId is '' when there is no track", () => {
-  assert.equal(trackDeviceId(null), "");
-  assert.equal(trackDeviceId(undefined), "");
+test("deviceOf is empty when there is no track", () => {
+  assert.deepEqual(deviceOf(null), { id: "", label: "" });
 });
 
-test("trackDeviceId reads deviceId off the track's current settings", () => {
-  const track = { getSettings: () => ({ deviceId: "xyz-789" }) };
-  assert.equal(trackDeviceId(track), "xyz-789");
+test("deviceOf reads the device id and name off a track", () => {
+  const track = { label: "USB Mic", getSettings: () => ({ deviceId: "xyz-789" }) };
+  assert.deepEqual(deviceOf(track), { id: "xyz-789", label: "USB Mic" });
+});
+
+test("deviceOf gives no id for a synthetic track", () => {
+  const track = { label: "", getSettings: () => ({}) };
+  assert.deepEqual(deviceOf(track), { id: "", label: "" });
+});
+
+const outs = [
+  { deviceId: "default", label: "Default - Speakers" },
+  { deviceId: "s1", label: "Speakers" },
+  { deviceId: "s2", label: "Headset" },
+];
+
+test("findDevice keeps a saved id that is still listed", () => {
+  assert.equal(findDevice(outs, "s2", "Something else"), "s2");
+});
+
+test("findDevice finds a device by name when its id was re-issued", () => {
+  assert.equal(findDevice(outs, "old-id", "Headset"), "s2");
+});
+
+test("findDevice gives '' when the device is gone", () => {
+  assert.equal(findDevice(outs, "old-id", "Gone"), "");
+  assert.equal(findDevice(outs, "old-id", ""), "");
+  assert.equal(findDevice([], "s1", "Speakers"), "");
+});
+
+test("findDevice never matches an unnamed device by its empty name", () => {
+  assert.equal(findDevice([{ deviceId: "", label: "" }], "x", ""), "");
+});
+
+test("labelOf names a listed device", () => {
+  assert.equal(labelOf(outs, "s1"), "Speakers");
+  assert.equal(labelOf(outs, "nope"), "");
+  assert.equal(labelOf(undefined, "s1"), "");
 });

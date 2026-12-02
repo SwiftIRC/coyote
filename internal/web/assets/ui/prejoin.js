@@ -14,7 +14,7 @@ import { applyAvatar, gravatarHash } from "../lib/avatar.js";
 import { BackgroundPicker } from "./background.js";
 import { resolveEffectId } from "../lib/backgrounds.js";
 import { deviceErrorText } from "../lib/mediaErrors.js";
-import { fillDeviceSelect, trackDeviceId } from "../lib/deviceSelect.js";
+import { fillDeviceSelect, findDevice, labelOf } from "../lib/deviceSelect.js";
 import { log } from "../lib/log.js";
 import { svgIcon, FLIP_PATHS } from "../lib/icons.js";
 
@@ -349,7 +349,12 @@ export class Prejoin {
       // Open the last-selected mic/camera from a previous visit (ideal constraints,
       // so a missing device falls back to the default rather than failing).
       const prefs = loadMediaPrefs();
-      await this.media.start({ cameraId: prefs.cameraId, micId: prefs.micId });
+      await this.media.start({
+        cameraId: prefs.cameraId,
+        micId: prefs.micId,
+        cameraLabel: prefs.cameraLabel,
+        micLabel: prefs.micLabel,
+      });
       if (this.destroyed) return;
       this.video.srcObject = this.media.stream;
       // start() only REJECTS when BOTH devices fail, so a partial failure lands
@@ -388,11 +393,19 @@ export class Prejoin {
       return;
     }
     if (this.destroyed) return;
-    fillDeviceSelect(this.cameraSelect, devices.cameras, trackDeviceId(this.media.cameraTrack), "Camera");
-    fillDeviceSelect(this.micSelect, devices.mics, trackDeviceId(this.media.micTrack), "Microphone");
+    this._devices = devices;
+    // Mark the device behind each track, not the track itself: with noise suppression
+    // or a background effect on, the track is synthetic and has no device.
+    fillDeviceSelect(this.cameraSelect, devices.cameras, this.media.cameraDevice.id, "Camera");
+    fillDeviceSelect(this.micSelect, devices.mics, this.media.micDevice.id, "Microphone");
     // No active track to read a sink from, so the PERSISTED choice is what gets marked.
     if (this.speakerSelect && this.testSpeakerBtn) {
-      fillDeviceSelect(this.speakerSelect, devices.speakers || [], loadMediaPrefs().speakerId || "", "Speaker");
+      // The saved speaker by id, or by name if the browser has since re-issued its id.
+      const saved = loadMediaPrefs();
+      const speakers = devices.speakers || [];
+      const speakerId = findDevice(speakers, saved.speakerId, saved.speakerLabel);
+      if (speakerId && speakerId !== saved.speakerId) saveMediaPrefs({ speakerId });
+      fillDeviceSelect(this.speakerSelect, speakers, speakerId, "Speaker");
       this.testSpeakerBtn.disabled = this.speakerSelect.disabled; // nothing to play through
       // With no saved preference nothing is marked, so the browser shows the first option
       // while Controls — which only applies a NON-empty speakerId — would send the call to
@@ -406,7 +419,7 @@ export class Prejoin {
       // that becomes the system default will no longer win until the user picks it here.
       if (!this.speakerSelect.disabled && !loadMediaPrefs().speakerId) {
         const id = this.speakerSelect.value;
-        saveMediaPrefs({ speakerId: id });
+        saveMediaPrefs({ speakerId: id, speakerLabel: labelOf(speakers, id) });
         log.info(`[audio output] sink=${id || "(browser default)"} (adopted the listed default)`);
       }
     }
@@ -420,7 +433,8 @@ export class Prejoin {
     // one. Selecting a device is a deliberate "use this camera" action.
     try {
       await this.media.useDevices({ cameraId: this.cameraSelect.value });
-      saveMediaPrefs({ cameraId: this.cameraSelect.value }); // remember this camera for next time
+      // remember this camera for next time (its name too, in case its id changes)
+      saveMediaPrefs({ cameraId: this.cameraSelect.value, cameraLabel: this.media.cameraDevice.label });
       this._syncMediaState(); // reflect the switch on the button + overlay
     } catch {
       this._syncMediaState(); // media.js emits its own error; reflect whatever state we ended in
@@ -431,7 +445,8 @@ export class Prejoin {
     if (!this.micSelect.value) return; // no real device id (no permission) — nothing to switch to
     try {
       await this.media.useDevices({ micId: this.micSelect.value });
-      saveMediaPrefs({ micId: this.micSelect.value }); // remember this mic for next time
+      // remember this mic for next time (its name too, in case its id changes)
+      saveMediaPrefs({ micId: this.micSelect.value, micLabel: this.media.micDevice.label });
       this._syncMediaState(); // the new mic inherits the old mute state; reflect it
     } catch {
       /* keep the previous device */
@@ -446,7 +461,8 @@ export class Prejoin {
   // lobby onward.
   _switchSpeaker() {
     const id = this.speakerSelect.value;
-    saveMediaPrefs({ speakerId: id }); // picked up by Controls on join
+    // picked up by Controls on join (its name too, in case its id changes)
+    saveMediaPrefs({ speakerId: id, speakerLabel: labelOf(this._devices && this._devices.speakers, id) });
     log.info(`[audio output] sink=${id || "(browser default)"}`);
   }
 
