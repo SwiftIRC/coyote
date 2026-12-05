@@ -790,6 +790,18 @@ function renderLeft() {
   rejoin.focus();
 }
 
+// Closing the tab, reloading, or navigating away mid-call (anything but the Leave
+// button) asks first, so a stray Ctrl+W or Back press doesn't drop the call.
+// Browsers show their own generic "Leave site?" wording and ignore custom text.
+// Calling preventDefault is the standard way to trigger the prompt; setting
+// returnValue covers older Chrome and Safari. The Leave button never gets here:
+// leave() goes to renderLeft, which clears the in-call class.
+window.addEventListener("beforeunload", (e) => {
+  if (!document.body.classList.contains("in-call")) return;
+  e.preventDefault();
+  e.returnValue = "";
+});
+
 // Tab close / navigation away: release the socket and the camera/mic so no device
 // stays lit and the server reaps us promptly. pagehide fires on desktop and mobile
 // (including bfcache), unlike beforeunload.
