@@ -558,6 +558,51 @@ video.mirror {
   white-space: nowrap;
 }
 
+/* Raised hand: sticky ✋ before the name, with a ring around the tile so it is
+   noticed in a busy grid. */
+.tile .hand-badge {
+  flex: none;
+  font-size: 1rem;
+  line-height: 1;
+}
+.tile.hand-up {
+  border-color: #f5b301;
+}
+
+/* Floating one-shot reactions: rise from the bottom of the tile and fade. The layer
+   never takes clicks, so click-to-focus still reaches the video. */
+.tile .react-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+.tile .reaction {
+  position: absolute;
+  bottom: 22%; /* clear of the control bar, which floats over the tiles' bottom edge */
+  font-size: clamp(1.8rem, 12cqw, 3.5rem);
+  line-height: 1;
+  transform: translateX(-50%);
+  animation-name: reaction-float;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+}
+@keyframes reaction-float {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
+  10% { opacity: 1; transform: translate(-50%, -10%) scale(1.1); }
+  20% { transform: translate(-50%, -20%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -260%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes reaction-float {
+    0% { opacity: 0; transform: translate(-50%, -100%); }
+    10%, 80% { opacity: 1; transform: translate(-50%, -100%); }
+    100% { opacity: 0; transform: translate(-50%, -100%); }
+  }
+}
+
 .tile .badge {
   flex: none;
   padding: 0.05rem 0.35rem;
@@ -904,6 +949,20 @@ body.ui-idle .controls {
 }
 .soundboard-menu .board-item:disabled:hover {
   background: transparent;
+}
+
+/* Reaction picker: a wrapping grid of emoji, like the soundboard's. */
+.react-menu {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: min(13rem, calc(100vw - 1rem));
+}
+.react-menu .react-item {
+  padding: 0.35rem 0.5rem;
+  font-size: 1.4rem;
+  line-height: 1;
+  text-align: center;
 }
 
 /* Split control: a main icon button (mic/camera) fused with a caret button that opens

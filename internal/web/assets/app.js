@@ -351,6 +351,10 @@ function onJoined(msg) {
     if (grid.selfId) grid.setPeerRole(grid.selfId, msg.role);
     if (msg.role === "op") controls.becomeOp();
     controls.onLock(!!msg.locked); // a late joiner (or a reconnect) learns the lock from joined, not only from broadcasts
+    // Every join starts with our hand down server-side (a reconnect is a fresh
+    // participant), so drop it locally too rather than show a hand nobody else sees.
+    controls.onHand(false);
+    if (grid.selfId) grid.setPeerHand(grid.selfId, false);
     return;
   }
   if (prejoin) {
@@ -369,6 +373,7 @@ function addRosterPeer(p) {
   if (!grid || !p) return;
   grid.addPeer(p);
   grid.setPeerMedia(p.id, { mic: p.mic, camera: p.camera });
+  grid.setPeerHand(p.id, !!p.hand); // a hand already up when we join
 }
 
 // This client's current mic/camera state, merged into every join frame so the room
@@ -546,6 +551,14 @@ function renderInCall(msg) {
   signaling.on("room-locked", () => controls.onLock(true));
   signaling.on("room-unlocked", () => controls.onLock(false));
   signaling.on("sound", (m) => controls.onSound(m));
+  signaling.on("peer-hand", (m) => {
+    if (!grid || !m) return;
+    grid.setPeerHand(m.id, !!m.raised);
+    if (m.id === grid.selfId) controls.onHand(!!m.raised);
+  });
+  signaling.on("reaction", (m) => {
+    if (grid && m) grid.showReaction(m.id, m.emoji);
+  });
   signaling.on("chat", (m) => {
     chat.onChat(m);
     controls.notifyChatActivity(); // bumps the unread badge while chat is hidden

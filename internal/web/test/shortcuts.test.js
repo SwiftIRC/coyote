@@ -9,6 +9,8 @@ test("V toggles video, M toggles the mic, either case", () => {
   assert.equal(shortcutFor(key("V")), "video");
   assert.equal(shortcutFor(key("m")), "audio");
   assert.equal(shortcutFor(key("M")), "audio");
+  assert.equal(shortcutFor(key("h")), "hand");
+  assert.equal(shortcutFor(key("H")), "hand");
   assert.equal(shortcutFor(key("a")), null); // A was the old mic key
   assert.equal(shortcutFor(key("b")), null);
   assert.equal(shortcutFor(key(" ")), null);

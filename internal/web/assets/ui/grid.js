@@ -36,6 +36,7 @@
 
 import { playSound } from "../lib/sounds.js";
 import { applyAvatar } from "../lib/avatar.js";
+import { HAND, MAX_FLOATING, REACTION_MS, floatOffset, isReaction } from "../lib/reactions.js";
 import { svgIcon, MIC_PATHS, MIC_OFF_PATHS, CAM_PATHS, CAM_OFF_PATHS, FLIP_PATHS } from "../lib/icons.js";
 import { log } from "../lib/log.js";
 import { stacksNarrow } from "../lib/gridLayout.js";
@@ -679,6 +680,32 @@ export class Grid {
     if (tile) this._setName(tile, name);
   }
 
+  // Show or hide a participant's raised-hand badge (peer-hand broadcast, or the
+  // roster's hand flag at join). Works for self too.
+  setPeerHand(id, raised) {
+    const tile = this.tiles.get(id);
+    if (!tile) return;
+    tile.handEl.hidden = !raised;
+    tile.el.classList.toggle("hand-up", !!raised);
+  }
+
+  // Float a one-shot reaction up the participant's tile, then drop it. Capped per
+  // tile (oldest goes first) so a burst stays readable. Unknown emoji are ignored —
+  // the server already filters, this keeps a newer server's set from rendering raw.
+  showReaction(id, emoji) {
+    const tile = this.tiles.get(id);
+    if (!tile || !isReaction(emoji)) return;
+    const layer = tile.reactLayer;
+    while (layer.childElementCount >= MAX_FLOATING) layer.firstElementChild.remove();
+    const node = el("span", { class: "reaction", text: emoji });
+    node.style.left = `${floatOffset()}%`;
+    node.style.animationDuration = `${REACTION_MS}ms`;
+    node.addEventListener("animationend", () => node.remove());
+    // Belt and braces: a backgrounded tab may never fire animationend.
+    setTimeout(() => node.remove(), REACTION_MS + 500);
+    layer.append(node);
+  }
+
   // The local participant just became an op: retrofit op-action buttons onto every
   // existing remote tile / screen tile. New tiles get them at build time, since
   // opActionsFor / screenOpActionsFor now return markup (controls.isOp flipped true).
@@ -804,10 +831,15 @@ export class Grid {
     // Name (with its op/voice badge) sits centered along the TOP of the tile; the
     // mic/camera indicator pills sit at the bottom-right. Volume lives at the top-right
     // (a direct child), above the video so dragging it never triggers click-to-focus.
-    const nameTag = el("div", { class: "name-tag" }, nameEl, badgeEl);
+    // Raised hand: sticky ✋ next to the name until lowered (setPeerHand).
+    const handEl = el("span", { class: "hand-badge", text: HAND, role: "img", "aria-label": "Hand raised", hidden: true });
+    const nameTag = el("div", { class: "name-tag" }, handEl, nameEl, badgeEl);
+    // Floating one-shot reactions (showReaction) rise through this layer. Above the
+    // video, but pointer-events:none so clicks still reach it.
+    const reactLayer = el("div", { class: "react-layer", "aria-hidden": "true" });
     const pills = el("div", { class: "pills" }, micPill, avPill);
 
-    const tileEl = el("div", { class: self ? "tile self" : "tile", "data-id": id }, cameraVideo, camOff, nameTag, pills);
+    const tileEl = el("div", { class: self ? "tile self" : "tile", "data-id": id }, cameraVideo, camOff, reactLayer, nameTag, pills);
     if (volumeEl) tileEl.append(volumeEl);
     if (volLabel) tileEl.append(volLabel);
     // Self tile only: flip YOUR view of your camera (top-right, where remotes have
@@ -834,7 +866,7 @@ export class Grid {
     cameraVideo.title = "Click to focus";
     cameraVideo.addEventListener("click", () => this._toggleFocus(tileEl));
 
-    const tile = { el: tileEl, cameraVideo, camOff, camOffAvatar, gravatar: gravatar || "", nameEl, badgeEl, micPill, avPill, volumeEl, volLabel, mirrorBtn, volume: 1, name, hasCamera: false, cameraOn: true, lastCameraFrames: null, camOffAt: 0, self };
+    const tile = { el: tileEl, cameraVideo, camOff, camOffAvatar, handEl, reactLayer, gravatar: gravatar || "", nameEl, badgeEl, micPill, avPill, volumeEl, volLabel, mirrorBtn, volume: 1, name, hasCamera: false, cameraOn: true, lastCameraFrames: null, camOffAt: 0, self };
     // Self-heal for a stale camera-off state — see _onCameraProgress. Registered once,
     // at build time, so it cannot stack listeners across re-attachments.
     if (!self) cameraVideo.addEventListener("timeupdate", () => this._onCameraProgress(id));
