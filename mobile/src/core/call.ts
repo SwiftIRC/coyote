@@ -16,6 +16,7 @@ import { RoomClock } from "./roomClock";
 import { Roster, type Participant, type PeerInfo } from "./roster";
 import type { Signaling } from "./signaling";
 import { Soundboard, type ClipPort } from "./soundboard";
+import { Reactions } from "./reactions";
 import { discard, ScreenShare, type ScreenCapturePort } from "./screenShare";
 import type { Frame, Kind, Logger, StreamLike, Timers, TrackLike } from "./types";
 import { Volumes } from "./volumes";
@@ -131,6 +132,7 @@ export class Call {
   readonly polls: Polls;
   readonly moderation: Moderation;
   readonly soundboard: Soundboard;
+  readonly reactions: Reactions;
   readonly screenShare: ScreenShare;
   readonly background: Backgrounds;
   readonly volumes = new Volumes();
@@ -187,6 +189,7 @@ export class Call {
     this.polls = new Polls((type, fields) => this.trySend(type, fields), () => this.state.role === "op");
     this.moderation = new Moderation((type, fields) => this.trySend(type, fields), () => this.state.role === "op");
     this.soundboard = new Soundboard((type, fields) => this.trySend(type, fields), deps.clips);
+    this.reactions = new Reactions((type, fields) => this.trySend(type, fields), deps.timers, () => this.state.selfId);
     this.screenShare = new ScreenShare(deps.screen, {
       publish: async (t) => {
         if (this.peer) await this.peer.publish(t, "screen");
@@ -272,6 +275,11 @@ export class Call {
     sig.on("moderation", (m) => this.chat.onModeration(m));
     sig.on("peer-media-state", (m) => this.roster.patch(m.id, { mic: !!m.mic, camera: !!m.camera }));
     sig.on("peer-renamed", (m) => this.onRenamed(m));
+    sig.on("peer-hand", (m) => {
+      this.roster.patch(m.id, { hand: !!m.raised });
+      this.reactions.onPeerHand(m);
+    });
+    sig.on("reaction", (m) => this.reactions.onReaction(m));
     sig.on("role", (m) => this.onRole(m));
     sig.on("muted", (m) => {
       this.onForceMuted(m.kind).catch((err) => this.deps.log.warn("[call] force-mute failed", err));
@@ -524,6 +532,7 @@ export class Call {
     this.moderation.seed(m, !!this.req?.locked, first);
     if (m.poll?.id) this.chat.addPollCard(m.poll.id);
     this.soundboard.reset();
+    this.reactions.reset();
     if (this.state.dataSaver) this.sig?.send("set-receive-video", { enabled: false });
     if (!this.boardRequested) {
       this.boardRequested = true;
@@ -689,6 +698,7 @@ export class Call {
     this.releaseTracks();
     this.chimes.dispose();
     this.soundboard.reset();
+    this.reactions.reset();
     if (this.callId) this.deps.system.end(this.callId);
     this.update({ phase: "ended", banner: "" });
     this.events.end(outcome);

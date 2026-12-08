@@ -4,7 +4,7 @@ import type { StreamLike } from "../src/core/types";
 
 const stream: StreamLike = { id: "s", getTracks: () => [], toURL: () => "s" };
 const person = (id: string, extra: Partial<Participant> = {}): Participant => ({
-  id, name: id, role: "", mic: true, camera: true, ref: id, gravatar: "",
+  id, name: id, role: "", mic: true, camera: true, ref: id, gravatar: "", hand: false,
   video: stream, audio: stream, screen: null, screenAudio: null, ...extra,
 });
 

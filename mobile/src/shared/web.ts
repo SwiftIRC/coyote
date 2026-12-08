@@ -15,3 +15,4 @@ export { formatDuration } from "../../../internal/web/assets/lib/duration.js";
 export { Presence } from "../../../internal/web/assets/lib/presence.js";
 export { totalVotes, tallyPercents } from "../../../internal/web/assets/lib/poll.js";
 export { normalizeBoard, boardButtonState } from "../../../internal/web/assets/lib/soundboard.js";
+export { HAND, REACTIONS, REACTION_MS, MAX_FLOATING, isReaction } from "../../../internal/web/assets/lib/reactions.js";

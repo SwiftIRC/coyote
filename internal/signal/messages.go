@@ -109,6 +109,18 @@ type Rename struct {
 	Name string `json:"name"`
 }
 
+// React is a one-shot emoji reaction from this participant. Emoji must be one of
+// the room's fixed reaction set (room.Reactions); anything else is dropped.
+type React struct {
+	Emoji string `json:"emoji"`
+}
+
+// RaiseHand raises or lowers this participant's hand. Unlike a reaction it is
+// sticky: the server stores it so late joiners see it, until the owner lowers it.
+type RaiseHand struct {
+	Raised bool `json:"raised"`
+}
+
 // ---- polls ----
 
 // CreatePoll opens a poll, replacing any existing one. Op-gated.
@@ -145,6 +157,7 @@ type PeerInfo struct {
 	// chime for it. "" when the client supplied no session nonce.
 	Ref      string `json:"ref,omitempty"`
 	Gravatar string `json:"gravatar,omitempty"` // SHA-256 email hash for the peer's Gravatar; "" if none
+	Hand     bool   `json:"hand,omitempty"`     // hand is raised; omitted when down
 }
 type Joined struct {
 	SelfID     string        `json:"selfId"`
@@ -197,6 +210,20 @@ type PeerMediaState struct {
 type PeerRenamed struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+}
+
+// Reaction tells every client (the sender included) that a participant reacted.
+// Ephemeral: clients animate it on the sender's tile; nothing is stored.
+type Reaction struct {
+	ID    string `json:"id"`
+	Emoji string `json:"emoji"`
+}
+
+// PeerHand tells every client (the sender included) that a participant raised or
+// lowered their hand. Authoritative for the sender's own button state too.
+type PeerHand struct {
+	ID     string `json:"id"`
+	Raised bool   `json:"raised"`
 }
 type PeerLeft struct {
 	ID  string `json:"id"`
@@ -328,6 +355,10 @@ func Decode(data []byte) (any, error) {
 		v = &MediaState{}
 	case "rename":
 		v = &Rename{}
+	case "react":
+		v = &React{}
+	case "raise-hand":
+		v = &RaiseHand{}
 	case "create-poll":
 		v = &CreatePoll{}
 	case "vote":
@@ -369,6 +400,10 @@ func serverTypeName(v any) (string, error) {
 		return "joined", nil
 	case PeerJoined, *PeerJoined:
 		return "peer-joined", nil
+	case Reaction, *Reaction:
+		return "reaction", nil
+	case PeerHand, *PeerHand:
+		return "peer-hand", nil
 	case PeerLeft, *PeerLeft:
 		return "peer-left", nil
 	case PeerMediaState, *PeerMediaState:

@@ -13,7 +13,7 @@ import { selectInput, selectOutput, setCallVideo, startCallAudio, stopCallAudio,
 import { setImmersive } from "../../native/immersive";
 import { setPip, watchPip, watchPipActions } from "../../native/pip";
 import { useCall } from "../CallContext";
-import { useAutoHide, useBackground, useChat, useModeration, usePoll, useScreenReader, useScreenShare, useVolumes } from "../hooks";
+import { useAutoHide, useBackground, useChat, useModeration, useReactions, usePoll, useScreenReader, useScreenShare, useVolumes } from "../hooks";
 import { Banner } from "../components/Banner";
 import { DevicesSheet } from "../components/DevicesSheet";
 import { BackgroundSheet } from "../components/BackgroundSheet";
@@ -23,6 +23,9 @@ import { PollForm } from "../components/PollForm";
 import { loadPrefs, savePrefs } from "../../native/storage";
 import { MoreSheet } from "../components/MoreSheet";
 import { Controls } from "../components/Controls";
+import { ReactButton } from "../components/ReactButton";
+import { ReactionFloat } from "../components/ReactionFloat";
+import { ReactionSheet } from "../components/ReactionSheet";
 import { SelfView } from "../components/SelfView";
 import { TopBar } from "../components/TopBar";
 import { Tile } from "../components/Tile";
@@ -63,7 +66,9 @@ export function Call() {
   const bg = useBackground();
   const loadScenes = useCallback(() => { call()?.background.loadScenes().catch(warn("scenes")); }, [call]);
   const [volumeFor, setVolumeFor] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"chat" | "more" | "poll-form" | "background" | "devices" | null>(null);
+  const [sheet, setSheet] = useState<"chat" | "more" | "poll-form" | "background" | "devices" | "react" | null>(null);
+  const reactions = useReactions();
+  const toggleHand = () => { if (call()?.reactions.toggleHand() === "offline") notify("Not connected."); };
   const toggleChat = () => {
     const open = sheet !== "chat";
     setSheet(open ? "chat" : null);
@@ -310,6 +315,7 @@ export function Call() {
                 key={t.key} p={t.p} width={tileW} height={tileH}
                 volume={volumes[t.p.id] ?? 1}
                 dataSaver={state.dataSaver}
+                reactions={reactions.floating[t.p.id]}
                 onPress={() => { if (!touchShowed.current) setViewing({ kind: "camera", id: t.p.id }); }}
                 onLongPress={() => setVolumeFor(t.p.id)}
               />)
@@ -329,6 +335,18 @@ export function Call() {
         {share.status === "sharing" ? (
           <SharingPill bottom={insets.bottom + 8 + (chrome.visible ? CONTROLS_H : 0)} onStop={() => call()?.screenShare.stop("user")} />
         ) : null}
+        <Animated.View
+          style={[styles.react, { bottom: insets.bottom + 8 + CONTROLS_H, right: insets.right + 12, opacity: fade }]}
+          pointerEvents={chrome.visible ? "box-none" : "none"}
+          accessibilityElementsHidden={!chrome.visible}
+          importantForAccessibility={chrome.visible ? "auto" : "no-hide-descendants"}
+        >
+          <ReactButton hand={reactions.hand} onHand={toggleHand} onPicker={() => { setSheet(sheet === "react" ? null : "react"); call()?.chat.setOpen(false); }} />
+        </Animated.View>
+        {/* Our own reactions rise from the reaction button's corner: self has no tile. */}
+        <View style={[styles.selfReactions, { bottom: insets.bottom + CONTROLS_H + 56, right: insets.right }]} pointerEvents="none">
+          <ReactionFloat items={reactions.floating[state.selfId]} size={44} />
+        </View>
         <Animated.View
           style={[styles.controls, { paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right, opacity: fade }]}
           pointerEvents={chrome.visible ? "auto" : "none"}
@@ -364,6 +382,13 @@ export function Call() {
             start: (id) => call()?.soundboard.start(id) ?? "offline",
             stop: () => call()?.soundboard.stop() ?? "offline",
           }}
+        />
+        <ReactionSheet
+          visible={sheet === "react"}
+          onClose={() => setSheet(null)}
+          hand={reactions.hand}
+          onHand={toggleHand}
+          onReact={(e) => { if (call()?.reactions.react(e) === "offline") notify("Not connected."); }}
         />
         <MoreSheet
           visible={sheet === "more"}
@@ -440,6 +465,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   area: { flex: 1 },
   top: { position: "absolute", height: 40 },
+  react: { position: "absolute" },
+  selfReactions: { position: "absolute", width: 120, height: 200 },
   controls: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(17,18,20,0.85)" },
   grid: { flexDirection: "row", flexWrap: "wrap", alignContent: "flex-start" },
   waiting: { color: colors.muted, textAlign: "center", width: "100%", marginTop: "50%" },

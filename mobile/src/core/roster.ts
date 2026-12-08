@@ -9,6 +9,7 @@ export interface PeerInfo {
   camera: boolean;
   ref?: string;
   gravatar?: string;
+  hand?: boolean; // raised hand; absent = down
 }
 
 export interface Participant {
@@ -19,6 +20,7 @@ export interface Participant {
   camera: boolean;
   ref: string;
   gravatar: string;
+  hand: boolean;
   video: StreamLike | null;
   audio: StreamLike | null;
   screen: StreamLike | null;
@@ -54,7 +56,7 @@ export class Roster {
     if (this.map.delete(id)) this.notify();
   }
 
-  patch(id: string, fields: Partial<Pick<Participant, "name" | "role" | "mic" | "camera">>): void {
+  patch(id: string, fields: Partial<Pick<Participant, "name" | "role" | "mic" | "camera" | "hand">>): void {
     const p = this.map.get(id);
     if (!p) return;
     this.map.set(id, { ...p, ...fields });
@@ -100,6 +102,7 @@ export class Roster {
       camera: p.camera,
       ref: p.ref || "",
       gravatar: p.gravatar || "",
+      hand: !!p.hand,
       video: early?.video ?? prev?.video ?? null,
       audio: early?.audio ?? prev?.audio ?? null,
       screen: early?.screen ?? prev?.screen ?? null,

@@ -1,4 +1,5 @@
-// Single-key call shortcuts: V toggles video, M toggles the mic (mute).
+// Single-key call shortcuts: V toggles video, M toggles the mic (mute), H raises or
+// lowers your hand.
 //
 // Matched on e.key, not e.code, so the shortcut follows the letter printed on the key
 // on any layout (AZERTY's M sits where QWERTY's semicolon is).
@@ -12,7 +13,7 @@ export function takesText(el) {
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
 }
 
-// "video" | "audio" | null for a keydown event.
+// "video" | "audio" | "hand" | null for a keydown event.
 export function shortcutFor(e) {
   if (!e || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return null; // Ctrl+M etc. stay the browser's
   if (takesText(e.target)) return null;
@@ -21,6 +22,8 @@ export function shortcutFor(e) {
       return "video";
     case "m":
       return "audio";
+    case "h":
+      return "hand";
     default:
       return null;
   }

@@ -298,7 +298,7 @@ func (h *Hub) serve(c *wsClient, slug, ip string) {
 		switch m := v.(type) {
 		case *signal.Leave:
 			return
-		case *signal.Chat, *signal.SetLock, *signal.Kick, *signal.MutePeer, *signal.Ban, *signal.GrantOp, *signal.SetQuality, *signal.Sound, *signal.MediaState, *signal.Rename, *signal.CreatePoll, *signal.Vote, *signal.ClosePoll:
+		case *signal.Chat, *signal.SetLock, *signal.Kick, *signal.MutePeer, *signal.Ban, *signal.GrantOp, *signal.SetQuality, *signal.Sound, *signal.MediaState, *signal.Rename, *signal.React, *signal.RaiseHand, *signal.CreatePoll, *signal.Vote, *signal.ClosePoll:
 			h.dispatch(rm, p, m)
 		// An offer or answer that will not apply is never routine, and it does not
 		// correct itself. The SFU has already added and announced this peer's senders,
@@ -433,6 +433,14 @@ func (h *Hub) dispatch(rm *room.Room, p *room.Participant, v any) {
 			return
 		}
 		rm.Rename(p.ID, sanitizeName(name))
+		return
+	case *signal.React:
+		// Unknown emoji and over-rate reactions are dropped silently: neither comes
+		// from a legitimate client acting in good faith that needs telling.
+		rm.React(p.ID, m.Emoji)
+		return
+	case *signal.RaiseHand:
+		rm.RaiseHand(p.ID, m.Raised)
 		return
 	case *signal.SetLock:
 		err = rm.SetLock(p.ID, m.Password)

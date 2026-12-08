@@ -55,6 +55,12 @@ type Participant struct {
 	// said muted" (Mic=false, provided) apart from "client said nothing" (Mic=false,
 	// the bool zero value).
 	mediaProvided bool
+	// Hand is the participant's raised-hand state (sticky until they lower it, or
+	// leave). Guarded by Room.mu; carried in the roster for late joiners.
+	Hand bool
+	// lastReact is when this participant's last reaction was accepted, for the
+	// per-participant reaction throttle. Guarded by Room.mu.
+	lastReact time.Time
 	// joinSeq orders joins within the room (set by Join under Room.mu): after a
 	// reconnect the live session is the newer holder of a shared Ref, its ghost the
 	// older one.
@@ -258,7 +264,7 @@ func (r *Room) Join(p *Participant, password string) error {
 	}
 	roster := make([]signal.PeerInfo, 0, len(r.parts))
 	for _, q := range r.parts {
-		roster = append(roster, signal.PeerInfo{ID: q.ID, Name: q.Name, Role: string(q.Role), Mic: q.Mic, Camera: q.Camera, Ref: q.Ref, Gravatar: q.Gravatar})
+		roster = append(roster, signal.PeerInfo{ID: q.ID, Name: q.Name, Role: string(q.Role), Mic: q.Mic, Camera: q.Camera, Ref: q.Ref, Gravatar: q.Gravatar, Hand: q.Hand})
 	}
 	replay := append([]signal.ChatEvent(nil), r.chat...)
 	quality := signal.Quality{Camera: r.qualityCamera, Screen: r.qualityScreen}
@@ -400,6 +406,64 @@ func (r *Room) Rename(id, name string) {
 	p.Name = name
 	r.mu.Unlock()
 	r.Broadcast(signal.PeerRenamed{ID: id, Name: name}, "")
+}
+
+// Reactions is the fixed set of emoji a participant may react with, in the order
+// clients show them. ✋ is not here: raising a hand is the sticky RaiseHand, not a
+// reaction. Clients carry the same list; the server is the gate.
+var Reactions = []string{"👍", "👎", "👏", "❤️", "😂", "😮", "😢", "🎉", "🔥", "🙏", "👋", "🤔"}
+
+// ReactInterval is the minimum gap between two accepted reactions from one
+// participant, so a held-down key or a script cannot flood the room.
+const ReactInterval = 300 * time.Millisecond
+
+func isReaction(emoji string) bool {
+	for _, e := range Reactions {
+		if e == emoji {
+			return true
+		}
+	}
+	return false
+}
+
+// React fans a one-shot emoji reaction out to everyone, the sender included (it
+// renders on receipt like everyone else). Silently dropped when the emoji is not in
+// Reactions, the participant is gone, or it arrives within ReactInterval of their
+// last accepted one. Nothing is stored: a late joiner never sees past reactions.
+func (r *Room) React(id, emoji string) {
+	if !isReaction(emoji) {
+		return
+	}
+	r.mu.Lock()
+	p, ok := r.parts[id]
+	if !ok {
+		r.mu.Unlock()
+		return
+	}
+	now := r.cfg.Now()
+	if !p.lastReact.IsZero() && now.Sub(p.lastReact) < ReactInterval {
+		r.mu.Unlock()
+		return
+	}
+	p.lastReact = now
+	r.mu.Unlock()
+	r.Broadcast(signal.Reaction{ID: id, Emoji: emoji}, "")
+}
+
+// RaiseHand records a participant's raised-hand state and tells everyone, the
+// sender included. A no-op when unchanged or the participant is gone. Stored on
+// the Participant so a late joiner's roster shows it; a reconnect mints a fresh
+// participant, so the hand comes back down.
+func (r *Room) RaiseHand(id string, raised bool) {
+	r.mu.Lock()
+	p, ok := r.parts[id]
+	if !ok || p.Hand == raised {
+		r.mu.Unlock()
+		return
+	}
+	p.Hand = raised
+	r.mu.Unlock()
+	r.Broadcast(signal.PeerHand{ID: id, Raised: raised}, "")
 }
 
 // Broadcast sends v to every participant except exceptID ("" = everyone).

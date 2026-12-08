@@ -6,6 +6,7 @@ import { AutoHide } from "../core/chrome";
 import type { ModSnapshot } from "../core/moderation";
 import type { PollView } from "../core/polls";
 import type { ShareSnapshot } from "../core/screenShare";
+import type { ReactionSnapshot } from "../core/reactions";
 import type { BoardSnapshot } from "../core/soundboard";
 import { formatDuration } from "../shared/web";
 import { useCall } from "./CallContext";
@@ -48,6 +49,13 @@ const EMPTY_BOARD: BoardSnapshot = { sounds: null, playing: null, clips: {} };
 export function useSoundboard(): BoardSnapshot {
   const { call } = useCall();
   return useStore(call()?.soundboard ?? null, EMPTY_BOARD);
+}
+
+const EMPTY_REACTIONS: ReactionSnapshot = { hand: false, floating: {} };
+
+export function useReactions(): ReactionSnapshot {
+  const { call } = useCall();
+  return useStore(call()?.reactions ?? null, EMPTY_REACTIONS);
 }
 
 const EMPTY_MOD: ModSnapshot = { locked: false, quality: { camera: "auto", screen: "auto" } };

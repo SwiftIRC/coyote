@@ -30,6 +30,7 @@ import { confirmDialog } from "../lib/confirm.js";
 import { primeAudio, unlockSounds } from "../lib/sounds.js";
 import { shortcutFor } from "../lib/shortcuts.js";
 import { soundboardFromPage, boardButtonState, boardToggleTitle } from "../lib/soundboard.js";
+import { HAND, REACTIONS, handTitle } from "../lib/reactions.js";
 import { fullscreenSupported, isFullscreen, toggleFullscreen } from "../lib/fullscreen.js";
 import { fillDeviceSelect, findDevice, labelOf } from "../lib/deviceSelect.js";
 import { BackgroundPicker } from "./background.js";
@@ -216,6 +217,10 @@ export class Controls {
       if (this.settingsMenu && !this.settingsMenu.hidden && this.settingsWrap && !this.settingsWrap.contains(e.target)) {
         this.settingsMenu.hidden = true;
         this.settingsBtn.setAttribute("aria-expanded", "false");
+      }
+      if (this.reactMenu && !this.reactMenu.hidden && this.reactWrap && !this.reactWrap.contains(e.target)) {
+        this.reactMenu.hidden = true;
+        this.reactArrow.setAttribute("aria-expanded", "false");
       }
       if (this.soundMenu && !this.soundMenu.hidden && this.soundWrap && !this.soundWrap.contains(e.target)) {
         this.soundMenu.hidden = true;
@@ -429,6 +434,28 @@ export class Controls {
       this.soundWrap = el("div", { class: "menu-wrap" }, this.soundBtn, this.soundMenu);
     }
 
+    // Reactions: a split control. The main button raises/lowers your hand (sticky,
+    // server-stored, shown on your tile until lowered); the caret opens a picker of
+    // one-shot emoji that float up on your tile for everyone. Non-authoritative like
+    // the soundboard: we send intent, and the server's peer-hand / reaction broadcasts
+    // (which include us) drive what renders.
+    this.handRaised = false;
+    this.handBtn = el(
+      "button",
+      { type: "button", class: "ctl hand icon", onClick: () => this._toggleHand() },
+      el("span", { class: "glyph", text: HAND }),
+    );
+    this.reactArrow = this._deviceArrow("More reactions", () => this._toggleReactMenu());
+    this.reactMenu = el(
+      "div",
+      { class: "ctl-menu react-menu", hidden: true },
+      ...REACTIONS.map((emoji) =>
+        el("button", { type: "button", class: "ctl-menu-item react-item", title: `React ${emoji}`, "aria-label": `React ${emoji}`, onClick: () => this._react(emoji) }, emoji),
+      ),
+    );
+    this.reactWrap = el("div", { class: "split-ctl" }, this.handBtn, this.reactArrow, this.reactMenu);
+    this._setHandButton(false);
+
     // Full screen: hands the whole page to the browser, which on a phone also reclaims
     // the space the URL bar and chrome occupy. Feature-detected, and simply absent where
     // the root element cannot go fullscreen (notably iOS Safari), so the bar never
@@ -504,7 +531,7 @@ export class Controls {
 
     // Lock indicator (everyone) + lock toggle (op only).
     this.lockStatus = el("span", { class: "lock-status", hidden: true, text: "Room locked" });
-    const children = [this.micWrap, this.cameraWrap, this.deafenBtn, this.shareWrap];
+    const children = [this.micWrap, this.cameraWrap, this.deafenBtn, this.shareWrap, this.reactWrap];
     if (this.soundWrap) children.push(this.soundWrap);
     children.push(this.chatBtn);
     if (this.fullscreenBtn) children.push(this.fullscreenBtn);
@@ -534,13 +561,16 @@ export class Controls {
     this.muteBtn.blur(); // drop focus so a following Space is push-to-talk, not a re-toggle
   }
 
-  // --- single-key shortcuts (V = video, M = mic) ---
+  // --- single-key shortcuts (V = video, M = mic, H = hand) ---
 
   _shortcutKeyDown(e) {
     if (e.defaultPrevented) return;
     const which = shortcutFor(e);
     if (!which) return;
-    if (which === "audio") {
+    if (which === "hand") {
+      e.preventDefault();
+      this._toggleHand();
+    } else if (which === "audio") {
       // Mid push-to-talk the mic belongs to the Space hold; a toggle would be undone on release.
       if (this._pttHeld || !this.muteBtn || this.muteBtn.disabled) return;
       e.preventDefault();
@@ -725,6 +755,8 @@ export class Controls {
     if (this.settingsBtn) this.settingsBtn.setAttribute("aria-expanded", "false");
     if (this.soundMenu) this.soundMenu.hidden = true;
     if (this.soundBtn) this.soundBtn.setAttribute("aria-expanded", "false");
+    if (this.reactMenu) this.reactMenu.hidden = true;
+    if (this.reactArrow) this.reactArrow.setAttribute("aria-expanded", "false");
   }
 
   // A labelled settings-menu row: a text label plus its control (a toggle button, a
@@ -1123,6 +1155,45 @@ export class Controls {
     this.locked = !!locked;
     this.lockStatus.hidden = !this.locked;
     if (this.lockBtn) this._setLockButton(this.locked);
+  }
+
+  // --- reactions ---
+
+  _toggleReactMenu() {
+    const open = this.reactMenu.hidden;
+    this._closeMenus(); // only one popover open at a time
+    if (open) {
+      this.reactMenu.hidden = false;
+      this.reactArrow.setAttribute("aria-expanded", "true");
+    }
+  }
+
+  // Ask to flip our hand. The button only changes when the server's peer-hand comes
+  // back (onHand), so it never shows a state the room doesn't have.
+  _toggleHand() {
+    this._send("raise-hand", { raised: !this.handRaised });
+  }
+
+  // A one-shot reaction from the picker. Closes the picker: a reaction is a single
+  // gesture, and the next one is a caret-click away.
+  _react(emoji) {
+    this._closeMenus();
+    this._send("react", { emoji });
+  }
+
+  // Our own peer-hand broadcast (app.js routes only ours here; every tile, ours
+  // included, gets its badge from grid.setPeerHand). Also called with false on a
+  // (re)join: the server starts every join with the hand down.
+  onHand(raised) {
+    this._setHandButton(!!raised);
+  }
+
+  _setHandButton(raised) {
+    this.handRaised = raised;
+    this.handBtn.classList.toggle("active", raised);
+    this.handBtn.setAttribute("aria-pressed", String(raised));
+    this.handBtn.title = handTitle(raised);
+    this.handBtn.setAttribute("aria-label", handTitle(raised));
   }
 
   // --- soundboard ---

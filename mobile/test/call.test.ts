@@ -393,6 +393,21 @@ test("roster frames: join, media state, rename, role, leave", async () => {
   expect(call.getState().participants.map((p) => p.id)).toEqual(["p1"]);
 });
 
+test("hands: roster carries them, peer-hand patches remotes and flips our own", async () => {
+  const { call } = await inCall();
+  sock().receive({ type: "peer-joined", id: "p2", name: "Bob", role: "guest", mic: true, camera: true, hand: true });
+  expect(call.getState().participants[1].hand).toBe(true);
+  expect(call.getState().participants[0].hand).toBe(false);
+  sock().receive({ type: "peer-hand", id: "p2", raised: false });
+  expect(call.getState().participants[1].hand).toBe(false);
+  sock().receive({ type: "peer-hand", id: "me", raised: true });
+  expect(call.reactions.getSnapshot().hand).toBe(true);
+  sock().receive({ type: "reaction", id: "p1", emoji: "🎉" });
+  expect(call.reactions.getSnapshot().floating.p1.map((f) => f.emoji)).toEqual(["🎉"]);
+  sock().receive(joined()); // a rejoin starts with our hand down
+  expect(call.reactions.getSnapshot()).toEqual({ hand: false, floating: {} });
+});
+
 test("self rename and role are kept for the next join", async () => {
   const { call, timers } = await inCall();
   sock().receive({ type: "peer-renamed", id: "me", name: "NewNick" });

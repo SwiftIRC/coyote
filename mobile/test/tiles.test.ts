@@ -3,7 +3,7 @@ import type { Participant } from "../src/core/roster";
 import { FakeStream } from "./fakes";
 
 const person = (id: string, over: Partial<Participant> = {}): Participant => ({
-  id, name: id, role: "user", mic: true, camera: true, ref: "", gravatar: "",
+  id, name: id, role: "user", mic: true, camera: true, ref: "", gravatar: "", hand: false,
   video: null, audio: null, screen: null, screenAudio: null, ...over,
 });
 
