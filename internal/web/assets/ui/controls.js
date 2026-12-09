@@ -25,7 +25,7 @@
 
 import { loadMediaPrefs, saveMediaPrefs, loadLayoutPrefs, saveLayoutPrefs } from "../lib/prefs.js";
 import { QUALITY_TIERS } from "../lib/quality.js";
-import { svgIcon, MIC_PATHS, MIC_OFF_PATHS, CAM_PATHS, CAM_OFF_PATHS, EYE_PATHS, EYE_OFF_PATHS, SPEAKER_PATHS, SPEAKER_OFF_PATHS } from "../lib/icons.js";
+import { svgIcon, MIC_PATHS, MIC_OFF_PATHS, CAM_PATHS, CAM_OFF_PATHS, EYE_PATHS, EYE_OFF_PATHS, SPEAKER_PATHS, SPEAKER_OFF_PATHS, WAVE_PATHS } from "../lib/icons.js";
 import { confirmDialog } from "../lib/confirm.js";
 import { primeAudio, unlockSounds } from "../lib/sounds.js";
 import { shortcutFor } from "../lib/shortcuts.js";
@@ -374,7 +374,7 @@ export class Controls {
     this.shareWrap = el("div", { class: "menu-wrap" }, this.shareBtn, this.shareArrow, this.shareMenu, this.shareLiveMenu);
     // Noise suppression: opt-in (default OFF — it adds CPU/latency, so the user
     // enables it), and disabled while the large worklet loads on first enable.
-    this.nsBtn = el("button", { type: "button", class: "ctl ns", title: "Microphone noise suppression", onClick: () => this._onNsToggle() });
+    this.nsBtn = el("button", { type: "button", class: "ctl ns icon", onClick: () => this._onNsToggle() }, svgIcon(WAVE_PATHS));
 
     // Camera columns as an inline segmented group (reuses _pickCols/_markColsActive),
     // placed into the ☰ menu below.
@@ -504,10 +504,10 @@ export class Controls {
       "div",
       { class: "ctl-menu settings-menu", hidden: true },
       this._settingsRow("Name", this.renameInput),
-      this._settingsRow("Deafen", this.deafenBtn),
-      this._settingsRow("Hide self", this.hideSelfBtn),
-      ...(this.fullscreenBtn ? [this._settingsRow("Full screen", this.fullscreenBtn)] : []),
-      this._settingsRow("Noise suppression", this.nsBtn),
+      // The quick toggles share one unlabeled row of icon buttons; each carries its
+      // name (and current state) in title/aria-label instead.
+      el("div", { class: "settings-item settings-icons" },
+        this.deafenBtn, this.hideSelfBtn, ...(this.fullscreenBtn ? [this.fullscreenBtn] : []), this.nsBtn),
       this._settingsRow("Background", this.backgroundPicker.el),
       this._settingsRow("Data saver", this.lowBwBtn),
       this._settingsRow("Columns", this.colsSeg),
@@ -1575,7 +1575,10 @@ export class Controls {
   // Reflect noise-suppression state. `busy` shows a loading/disabled state while
   // the worklet loads; the button is also disabled when there is no mic to process.
   _setNsButton(on, busy) {
-    this.nsBtn.textContent = busy ? "Loading…" : on ? "Denoise on" : "Denoise off";
+    const label = busy ? "Noise suppression (loading…)" : on ? "Noise suppression: on" : "Noise suppression: off";
+    this.nsBtn.title = label;
+    this.nsBtn.setAttribute("aria-label", label);
+    this.nsBtn.setAttribute("aria-pressed", on && !busy ? "true" : "false");
     this.nsBtn.classList.toggle("active", on && !busy);
     this.nsBtn.classList.toggle("loading", busy);
     this.nsBtn.disabled = busy || !(this.media && this.media.micTrack);

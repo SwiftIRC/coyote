@@ -850,9 +850,20 @@ body.ui-idle .controls {
 }
 
 /* Noise-suppression toggle: the vendored worklet is ~2MB, so the first enable
-   shows a wait cursor while it loads (the button is disabled during that time). */
+   shows a wait cursor and a pulsing icon while it loads (the button is disabled
+   during that time). */
 .controls .ctl.ns.loading {
   cursor: progress;
+}
+.controls .ctl.ns.loading .icon-svg {
+  animation: ns-loading 1s ease-in-out infinite alternate;
+}
+@keyframes ns-loading {
+  from { opacity: 1; }
+  to { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .controls .ctl.ns.loading .icon-svg { animation: none; opacity: 0.5; }
 }
 
 .chat-badge {
@@ -1344,6 +1355,9 @@ body.ui-idle .controls {
   padding: 6px 12px;
 }
 .settings-menu .si-label { font-size: 13px; white-space: nowrap; }
+/* The quick toggles (deafen, hide self, full screen, noise suppression): one row of
+   icon buttons, no label, spread across the menu's width. */
+.settings-menu .settings-icons { justify-content: space-around; }
 .settings-menu .seg { display: flex; gap: 4px; }
 .settings-menu .quality-inline { display: flex; gap: 8px; align-items: center; }
 .settings-menu .quality-inline .field { margin: 0; }
