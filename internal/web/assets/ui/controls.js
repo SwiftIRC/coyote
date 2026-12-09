@@ -393,15 +393,15 @@ export class Controls {
     });
     this._setSelfHiddenButton();
 
-    // Deafen: mute ALL incoming audio locally. Its own compact toggle (not in a menu) so
-    // its state is visible and one click away. Transient — every call starts un-deafened.
+    // Deafen: mute ALL incoming audio locally. Lives in the ☰ menu; while deafened the
+    // ☰ button lights up so the state stays visible from the bar. Transient — every
+    // call starts un-deafened.
     this.deafenBtn = el("button", {
       type: "button", class: "ctl deafen icon",
       "aria-label": "Deafen (mute all incoming audio)",
       onClick: () => this._toggleDeafen(),
     });
     this._deafened = false;
-    this._setDeafenButton();
 
     // Chat toggle: shows/hides the (default-hidden) chat panel; the badge counts
     // unread messages that arrive while the panel is closed.
@@ -457,9 +457,9 @@ export class Controls {
     this._setHandButton(false);
 
     // Full screen: hands the whole page to the browser, which on a phone also reclaims
-    // the space the URL bar and chrome occupy. Feature-detected, and simply absent where
-    // the root element cannot go fullscreen (notably iOS Safari), so the bar never
-    // carries a control that does nothing.
+    // the space the URL bar and chrome occupy. A row in the ☰ menu. Feature-detected,
+    // and the row is simply absent where the root element cannot go fullscreen
+    // (notably iOS Safari), so the menu never carries a control that does nothing.
     this.fullscreenBtn = fullscreenSupported()
       ? el("button", { type: "button", class: "ctl fullscreen icon", onClick: () => this._toggleFullscreen() })
       : null;
@@ -473,12 +473,13 @@ export class Controls {
     this._setLowBwButton();
 
     // ☰ settings menu: houses the low-frequency controls so the bar stays lean. Built
-    // here, after nsBtn/hideSelfBtn/lowBwBtn/colsSeg all exist.
+    // here, after nsBtn/hideSelfBtn/deafenBtn/fullscreenBtn/lowBwBtn/colsSeg all exist.
     this.settingsBtn = el(
       "button",
       { type: "button", class: "ctl settings icon", title: "Settings", "aria-label": "Settings", "aria-haspopup": "menu", "aria-expanded": "false", onClick: () => this._toggleSettingsMenu() },
       el("span", { class: "glyph", text: "☰" }),
     );
+    this._setDeafenButton(); // after settingsBtn exists: it mirrors the deafen state
     // Rename: change your own display name. Enter submits; Esc reverts + closes.
     this.renameInput = el("input", {
       class: "rename-input device", type: "text", maxlength: "24",
@@ -503,7 +504,9 @@ export class Controls {
       "div",
       { class: "ctl-menu settings-menu", hidden: true },
       this._settingsRow("Name", this.renameInput),
+      this._settingsRow("Deafen", this.deafenBtn),
       this._settingsRow("Hide self", this.hideSelfBtn),
+      ...(this.fullscreenBtn ? [this._settingsRow("Full screen", this.fullscreenBtn)] : []),
       this._settingsRow("Noise suppression", this.nsBtn),
       this._settingsRow("Background", this.backgroundPicker.el),
       this._settingsRow("Data saver", this.lowBwBtn),
@@ -531,10 +534,9 @@ export class Controls {
 
     // Lock indicator (everyone) + lock toggle (op only).
     this.lockStatus = el("span", { class: "lock-status", hidden: true, text: "Room locked" });
-    const children = [this.micWrap, this.cameraWrap, this.deafenBtn, this.shareWrap, this.reactWrap];
+    const children = [this.micWrap, this.cameraWrap, this.shareWrap, this.reactWrap];
     if (this.soundWrap) children.push(this.soundWrap);
     children.push(this.chatBtn);
-    if (this.fullscreenBtn) children.push(this.fullscreenBtn);
     children.push(this.settingsWrap, this.lockStatus, leaveBtn);
     this.el = el("div", { class: "controls" }, ...children);
     if (this.isOp) this._ensureOpSettingsRows(); // append Lock + Quality rows to the ☰ menu
@@ -832,6 +834,13 @@ export class Controls {
     const label = this._deafened ? "Undeafen (restore incoming audio)" : "Deafen (mute all incoming audio)";
     this.deafenBtn.title = label;
     this.deafenBtn.setAttribute("aria-label", label); // keep the AT label in step with state
+    // The toggle is tucked in the ☰ menu, so the menu button carries the deafened state.
+    if (this.settingsBtn) {
+      this.settingsBtn.classList.toggle("active", this._deafened);
+      const menuLabel = this._deafened ? "Settings (deafened)" : "Settings";
+      this.settingsBtn.title = menuLabel;
+      this.settingsBtn.setAttribute("aria-label", menuLabel);
+    }
   }
 
   _toggleDeafen() {
