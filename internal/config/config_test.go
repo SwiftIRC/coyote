@@ -166,3 +166,36 @@ func TestTURNHalfConfigRejected(t *testing.T) {
 		}
 	}
 }
+
+func TestUDPPortSetsSinglePort(t *testing.T) {
+	env := map[string]string{"WVC_UDP_PORT": "3479"}
+	cfg, err := Load(nil, func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.UDPPortMin != 3479 || cfg.UDPPortMax != 3479 || !cfg.SingleUDPPort() {
+		t.Errorf("got %d-%d single=%v, want 3479 single-port", cfg.UDPPortMin, cfg.UDPPortMax, cfg.SingleUDPPort())
+	}
+	if got := cfg.UDPPorts(); got != "3479 (single port)" {
+		t.Errorf("UDPPorts() = %q", got)
+	}
+}
+
+func TestEqualMinMaxIsSinglePort(t *testing.T) {
+	cfg, err := Load([]string{"-udp-min", "50000", "-udp-max", "50000"}, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.SingleUDPPort() {
+		t.Error("min == max should be single-port mode")
+	}
+	if (Config{}).SingleUDPPort() {
+		t.Error("0/0 (any ephemeral port) must not be single-port mode")
+	}
+}
+
+func TestUDPPortOutOfRangeRejected(t *testing.T) {
+	if _, err := Load([]string{"-udp-port", "70000"}, func(string) string { return "" }); err == nil {
+		t.Fatal("want error for port > 65535")
+	}
+}

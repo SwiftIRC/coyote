@@ -14,7 +14,11 @@ import (
 type Config struct {
 	Addr       string // HTTP listen address
 	PublicIP   string // advertised ICE address (used by the media plane in Plan 2)
-	UDPPortMin int    // media port range (Plan 2)
+	// Media UDP ports. A range gives each PeerConnection its own port from it; setting
+	// both ends to the same port (or -udp-port) puts every peer on that one port via
+	// a UDP mux. Clients learn the port from the SFU's ICE candidates, so they need
+	// no configuration either way. 0/0 = any ephemeral port (tests).
+	UDPPortMin int
 	UDPPortMax int
 	Secret     string // shared HMAC secret; empty disables channel-room features
 	AdhocRooms bool   // allow non-IRC rooms created by first join
@@ -79,6 +83,7 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	fs.StringVar(&cfg.PublicIP, "public-ip", str("WVC_PUBLIC_IP", ""), "advertised ICE address")
 	fs.IntVar(&cfg.UDPPortMin, "udp-min", integer("WVC_UDP_MIN", 50000), "media UDP port range start")
 	fs.IntVar(&cfg.UDPPortMax, "udp-max", integer("WVC_UDP_MAX", 50199), "media UDP port range end")
+	udpPort := fs.Int("udp-port", integer("WVC_UDP_PORT", 0), "single media UDP port shared by all peers (overrides -udp-min/-udp-max)")
 	fs.StringVar(&cfg.Secret, "secret", str("WVC_SECRET", ""), "shared HMAC secret for tokens and provisioning")
 	fs.BoolVar(&cfg.AdhocRooms, "adhoc", boolean("WVC_ADHOC", true), "allow ad-hoc (non-IRC) rooms")
 	fs.StringVar(&cfg.TLSCert, "tls-cert", str("WVC_TLS_CERT", ""), "TLS certificate file (optional)")
@@ -92,6 +97,14 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	turnURLs := fs.String("turn-urls", str("WVC_TURN_URLS", ""), "comma-separated TURN URLs advertised to clients, e.g. turns:turn.example.com:443?transport=tcp")
 	if err := fs.Parse(args); err != nil {
 		return Config{}, err
+	}
+	if *udpPort != 0 {
+		cfg.UDPPortMin, cfg.UDPPortMax = *udpPort, *udpPort
+	}
+	for _, p := range []int{cfg.UDPPortMin, cfg.UDPPortMax} {
+		if p < 0 || p > 65535 {
+			return Config{}, fmt.Errorf("udp port %d out of range", p)
+		}
 	}
 	cfg.AndroidCertSHA256 = splitList(*androidCerts)
 	cfg.TURNURLs = splitList(*turnURLs)
@@ -122,6 +135,20 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("tls-cert and tls-key must be set together")
 	}
 	return cfg, nil
+}
+
+// SingleUDPPort reports whether media runs on one shared UDP port (a mux) rather
+// than a per-peer port range.
+func (c Config) SingleUDPPort() bool {
+	return c.UDPPortMin != 0 && c.UDPPortMin == c.UDPPortMax
+}
+
+// UDPPorts renders the media port setting for logs and messages.
+func (c Config) UDPPorts() string {
+	if c.SingleUDPPort() {
+		return fmt.Sprintf("%d (single port)", c.UDPPortMin)
+	}
+	return fmt.Sprintf("%d-%d", c.UDPPortMin, c.UDPPortMax)
 }
 
 // splitList splits a comma-separated setting, trimming entries and dropping empties.

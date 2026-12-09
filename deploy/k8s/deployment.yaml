@@ -19,8 +19,8 @@ spec:
     metadata:
       labels: { app: coyote }
     spec:
-      # The SFU allocates ephemeral media ports across WVC_UDP_MIN..WVC_UDP_MAX with
-      # no UDP mux, and nothing in Kubernetes routes an arbitrary UDP range to a pod
+      # In range mode the SFU allocates ephemeral media ports across
+      # WVC_UDP_MIN..WVC_UDP_MAX (WVC_UDP_PORT selects a single muxed port instead), and nothing in Kubernetes routes an arbitrary UDP range to a pod
       # on the cluster network.
       hostNetwork: true
       # Mandatory alongside hostNetwork: without it the pod inherits the node's

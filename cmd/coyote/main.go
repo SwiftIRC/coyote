@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -33,6 +32,7 @@ func main() {
 		slog.Error("sfu engine", "err", err)
 		os.Exit(2)
 	}
+	defer engine.Close()
 	mediaSFU := sfu.NewSFU(engine, log)
 	hub := server.NewHub(cfg, reg, log, time.Now, mediaSFU)
 	if cfg.TURNAddr != "" {
@@ -60,11 +60,11 @@ func main() {
 	}()
 
 	log.Info("listening", "addr", cfg.Addr, "adhoc", cfg.AdhocRooms, "tokens", cfg.Secret != "",
-		"publicIP", cfg.PublicIP, "udp", fmt.Sprintf("%d-%d", cfg.UDPPortMin, cfg.UDPPortMax))
+		"publicIP", cfg.PublicIP, "udp", cfg.UDPPorts())
 	if cfg.PublicIP == "" {
 		log.Warn("no -public-ip set: the SFU will advertise only its local interface addresses, " +
 			"so browsers on other hosts (e.g. behind a reverse proxy) will get no media (black video). " +
-			"Set -public-ip to the address clients reach, and open the -udp-min..-udp-max range in the firewall.")
+			"Set -public-ip to the address clients reach, and open the media UDP port(s) ("+cfg.UDPPorts()+") in the firewall.")
 	}
 	if cfg.TLSCert != "" {
 		err = srv.ListenAndServeTLS(cfg.TLSCert, cfg.TLSKey)

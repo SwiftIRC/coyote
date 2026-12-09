@@ -106,6 +106,7 @@ is UDP sent directly to the SFU and does **not** flow through nginx, so
 | `-addr` | `WVC_ADDR` | `:8080` | HTTP listen address |
 | `-public-ip` | `WVC_PUBLIC_IP` | _(empty)_ | Public IP advertised in ICE candidates — **required** for remote media |
 | `-udp-min` / `-udp-max` | `WVC_UDP_MIN` / `_MAX` | `50000` / `50199` | Media UDP port range (open in the firewall) |
+| `-udp-port` | `WVC_UDP_PORT` | _(unset)_ | Single media UDP port shared by all peers; overrides the range |
 | `-secret` | `WVC_SECRET` | _(empty)_ | Shared HMAC secret for tokens + `/api/provision` (empty = ad-hoc rooms only) |
 | `-adhoc` | `WVC_ADHOC` | `true` | Allow non-IRC rooms created on demand |
 | `-trust-proxy` | `WVC_TRUST_PROXY` | `false` | Trust `X-Forwarded-For` (enable only behind a trusted proxy) |

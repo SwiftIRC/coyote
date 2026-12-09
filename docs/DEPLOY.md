@@ -32,6 +32,7 @@ over defaults.
 | `-public-ip` | `WVC_PUBLIC_IP` | _(empty)_ | **Public IP advertised in ICE candidates.** Set to the server's reachable IP or clients can't send media. |
 | `-udp-min` | `WVC_UDP_MIN` | `50000` | First UDP port for media. |
 | `-udp-max` | `WVC_UDP_MAX` | `50199` | Last UDP port for media. Open this whole range in the firewall. |
+| `-udp-port` | `WVC_UDP_PORT` | _(unset)_ | **Single-port mode:** every participant's media shares this one UDP port (a UDP mux), so only that port needs opening. Overrides `-udp-min`/`-udp-max`; setting those two equal does the same. Clients need no change, because the SFU advertises the port in its ICE candidates. |
 | `-secret` | `WVC_SECRET` | _(empty)_ | Shared HMAC secret for join tokens **and** `/api/provision`. Must match the Anope module's secret. Empty disables all channel-room / token features. |
 | `-adhoc` | `WVC_ADHOC` | `true` | Allow ad-hoc rooms (anyone visiting `/<name>` and joining creates one). Set `false` for a channel-rooms-only SwiftIRC deployment. |
 | `-trust-proxy` | `WVC_TRUST_PROXY` | `false` | Trust `X-Forwarded-For`. **Enable only behind a trusted proxy** (it reads the last XFF entry). Off = the direct socket IP is used. |
@@ -121,8 +122,8 @@ Traefik `IngressRouteTCP`.
 ### Firewall
 
 - **443/tcp** (or 80→443) to the box, proxied to `-addr`.
-- **`-udp-min`–`-udp-max`/udp** open directly to the box (default 50000–50199).
-  These carry media and must **not** go through the reverse proxy.
+- **`-udp-min`–`-udp-max`/udp** open directly to the box (default 50000–50199),
+  or just the one port in single-port mode (`-udp-port`). These carry media and must **not** go through the reverse proxy.
 - `-public-ip` must equal the address clients reach over that UDP range.
 - **3478/tcp**, if you advertise a plain `turn:…:3478` relay URL. Open it in both the
   cloud security list and the host firewall.
@@ -369,9 +370,11 @@ short `RestartSec` keeps interruptions brief.
 ## Kubernetes (k3s + Traefik)
 
 This path and the systemd one differ in one structural way: under Kubernetes the pod
-runs on the **host's** network namespace. That is not a preference. The SFU
-allocates ephemeral media ports across `WVC_UDP_MIN`–`WVC_UDP_MAX` with no UDP mux,
-and nothing in Kubernetes routes an arbitrary UDP range to a pod on the cluster network.
+runs on the **host's** network namespace. That is not a preference. In range mode
+the SFU allocates ephemeral media ports across `WVC_UDP_MIN`–`WVC_UDP_MAX`, and
+nothing in Kubernetes routes an arbitrary UDP range to a pod on the cluster network.
+(Single-port mode, `WVC_UDP_PORT`, would fit a hostPort/Service, but the shipped
+manifests still use hostNetwork.)
 Traefik carries the app shell and signaling; media bypasses it and reaches the node
 directly, exactly as it bypasses nginx above.
 

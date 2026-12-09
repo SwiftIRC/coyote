@@ -7,6 +7,7 @@ package sfu
 import (
 	"fmt"
 
+	"github.com/pion/ice/v4"
 	"github.com/pion/interceptor"
 	"github.com/pion/webrtc/v4"
 
@@ -17,6 +18,7 @@ import (
 // PeerConnection with the project's codecs, interceptors, and ICE settings.
 type Engine struct {
 	api *webrtc.API
+	mux ice.UDPMux // non-nil in single-port mode
 }
 
 func NewEngine(cfg config.Config) (*Engine, error) {
@@ -43,7 +45,18 @@ func NewEngine(cfg config.Config) (*Engine, error) {
 	if cfg.UDPPortMin > cfg.UDPPortMax {
 		return nil, fmt.Errorf("udp range %d>%d", cfg.UDPPortMin, cfg.UDPPortMax)
 	}
-	if err := s.SetEphemeralUDPPortRange(uint16(cfg.UDPPortMin), uint16(cfg.UDPPortMax)); err != nil {
+	var mux ice.UDPMux
+	if cfg.SingleUDPPort() {
+		// One port for everyone: every PeerConnection shares this socket and the mux
+		// demultiplexes by ICE ufrag/remote address. An ephemeral "range" of one port
+		// would instead have each peer bind it separately, so only the first could.
+		m, err := ice.NewMultiUDPMuxFromPort(cfg.UDPPortMin)
+		if err != nil {
+			return nil, fmt.Errorf("udp mux on port %d: %w", cfg.UDPPortMin, err)
+		}
+		s.SetICEUDPMux(m)
+		mux = m
+	} else if err := s.SetEphemeralUDPPortRange(uint16(cfg.UDPPortMin), uint16(cfg.UDPPortMax)); err != nil {
 		return nil, fmt.Errorf("udp port range: %w", err)
 	}
 	if cfg.PublicIP != "" {
@@ -68,7 +81,15 @@ func NewEngine(cfg config.Config) (*Engine, error) {
 		webrtc.WithInterceptorRegistry(i),
 		webrtc.WithSettingEngine(s),
 	)
-	return &Engine{api: api}, nil
+	return &Engine{api: api, mux: mux}, nil
+}
+
+// Close releases the shared single-port socket, if any.
+func (e *Engine) Close() error {
+	if e.mux != nil {
+		return e.mux.Close()
+	}
+	return nil
 }
 
 // NewPeerConnection builds one PeerConnection. No ICE servers: the SFU is
