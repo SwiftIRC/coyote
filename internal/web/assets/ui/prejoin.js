@@ -19,7 +19,7 @@ import { log } from "../lib/log.js";
 import { svgIcon, FLIP_PATHS } from "../lib/icons.js";
 
 const POLL_INTERVAL_MS = 3000;
-const TEST_SOUND = "/sounds_bloop.mp3"; // short, neutral blip for the speaker test
+const TEST_SOUND = "/sounds_test.mp3"; // the share bloop at full level, for the speaker test
 const TEST_TIMEOUT_MS = 3000; // re-arm the Test button even if "ended" never fires
 
 // Human-readable copy for each server reject code (signal.Error.Code). Anything

@@ -9,6 +9,7 @@
 const FILES = {
   join: "/door_open.mp3", // a peer joined
   drop: "/sounds_drop.mp3", // a peer disconnected
+  // Level is baked into the file (40% of sounds_test.mp3): iOS Safari ignores audio.volume.
   bloop: "/sounds_bloop.mp3", // a peer started a share
 };
 
