@@ -410,19 +410,51 @@ export class Call {
   // Switches the live camera track to another camera in place; false when superseded or
   // the camera won't open. Never opens a second camera alongside the first: phones can't
   // run two at once (Android delivers no frames, iOS stalls for seconds). The track, its
-  // sender and its background effect all stay as they are.
+  // sender and its background effect all stay as they are, unless the switch fails.
   private async swapCamera(choice: CameraChoice): Promise<boolean> {
-    const gen = ++this.camGen;
     const t = this.camTrack;
-    if (!t) return false;
+    if (!t) return false; // a failed switch is still reopening
+    const gen = ++this.camGen;
     const ok = await this.deps.media.switchCamera(t, choice);
     if (gen !== this.camGen || !this.isLive() || this.camTrack !== t) return false; // superseded, off, or ended
-    if (!ok) {
-      this.events.notice("Could not switch camera.");
-      return false;
-    }
+    if (!ok) return this.reopenCamera(t, choice);
     this.update({ facing: choice.facing, cameraId: this.cameraIdOf(t) ?? choice.deviceId ?? null });
     return true;
+  }
+
+  // After a failed switch the track is dead: Android closes the old camera before it
+  // tries the new one, and a capturer with no camera refuses every later switch. (One
+  // whose camera died by itself is in the same state.) So release it, then open the
+  // wanted camera on a fresh track, or failing that the previous one.
+  private async reopenCamera(dead: TrackLike, choice: CameraChoice): Promise<boolean> {
+    const prev: CameraChoice = { facing: this.state.facing, deviceId: this.state.cameraId ?? undefined };
+    // Turned off (or off and on again) meanwhile: that wins.
+    const wanted = () => this.isLive() && this.state.camera && !this.camTrack;
+    this.camTrack = null;
+    this.refreshLocalStream();
+    if (this.peer) await this.peer.replaceTrack("camera", null);
+    discard(dead);
+    let used = choice;
+    let t = wanted() ? await this.deps.media.getCamera(choice) : null;
+    if (!t && wanted()) {
+      used = prev;
+      t = await this.deps.media.getCamera(prev);
+    }
+    if (!wanted()) {
+      if (t) discard(t);
+      return false;
+    }
+    if (!t) {
+      this.events.notice("Camera unavailable.");
+      await this.setCamera(false);
+      return false;
+    }
+    this.camTrack = t;
+    this.update({ facing: used.facing, cameraId: this.cameraIdOf(t) ?? used.deviceId ?? null });
+    this.refreshLocalStream();
+    if (this.peer && !(await this.peer.replaceTrack("camera", t))) await this.peer.publish(t, "camera");
+    if (used !== choice) this.events.notice("Could not switch camera.");
+    return used === choice;
   }
 
   private cameraIdOf(t: TrackLike | null): string | null {

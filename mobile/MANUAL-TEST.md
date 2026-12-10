@@ -357,6 +357,9 @@ browser in the call to watch the result.
 105. **⟳ on the self view.** Tap the ⟳ on your self view: front and back cameras swap,
      every tap (Android especially). Dragging the self view still moves it, including a
      drag that starts on the ⟳.
+     On Android also flip rapidly several times, and flip after another app has used the
+     camera: switching must never get stuck on a frozen picture with "Could not switch
+     camera." (a refused switch reopens the camera instead).
 
 ## Focusing on a camera (iOS and Android)
 

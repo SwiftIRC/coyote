@@ -55,7 +55,8 @@ export const media: MediaPort = {
     try {
       await t.applyConstraints(cameraConstraints(choice));
       return true;
-    } catch {
+    } catch (e) {
+      console.warn(`[camera] switch to ${choice.deviceId ?? choice.facing} failed`, e); // the reason, for debug reports
       return false;
     }
   },

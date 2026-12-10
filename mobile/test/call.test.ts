@@ -63,6 +63,7 @@ function setup(opts: { micDenied?: boolean; camDenied?: boolean } = {}) {
   const effects: string[] = [];
   // list: what listCameras reports (null: the platform couldn't say); listCalls counts calls.
   const ctl = { deferMic: false, deferCam: false, micWaits: [] as Array<() => void>, camWaits: [] as Array<() => void>, missing: new Set<string>(),
+    switchFails: false, // the live track's capturer is dead: it refuses every switch
     list: null as Camera[] | null, listCalls: 0 };
   let ids = 0;
   const call = new Call({
@@ -94,7 +95,7 @@ function setup(opts: { micDenied?: boolean; camDenied?: boolean } = {}) {
       switchCamera: (track, choice) => {
         camChoices.push(choice);
         const t = track as FakeTrack;
-        const ok = !(opts.camDenied || (choice.deviceId && ctl.missing.has(choice.deviceId)));
+        const ok = !(opts.camDenied || ctl.switchFails || (choice.deviceId && ctl.missing.has(choice.deviceId)));
         const done = () => {
           if (ok) t.deviceId = choice.deviceId ?? (choice.facing === "user" ? "cam-front" : "cam-back");
           return ok;
@@ -1124,13 +1125,65 @@ test("a chosen camera that's gone falls back to its facing on turn-on", async ()
   expect(call.getState()).toMatchObject({ camera: true, cameraId: "cam-back" });
 });
 
-test("a camera that fails to open keeps the old one and shows the notice", async () => {
-  const { call, ctl, cams, notices } = await inCall();
+// Android closes the current camera before opening the next, so a failed switch leaves
+// the track with no camera at all, and it refuses every later switch too.
+test("a switch the live track refuses reopens the camera on a fresh track", async () => {
+  const { call, ctl, cams, peers, notices } = await inCall();
+  ctl.switchFails = true;
+  await call.flipCamera();
+  expect(cams).toHaveLength(2);
+  expect(cams[0].released).toBe(true);
+  expect(peers[0].replaced).toEqual([["camera", null], ["camera", cams[1]]]);
+  expect(call.getState()).toMatchObject({ camera: true, facing: "environment", cameraId: "cam-back" });
+  expect(notices).toEqual([]);
+});
+
+test("a camera that won't open goes back to the previous one with a notice", async () => {
+  const { call, ctl, cams, peers, notices } = await inCall();
   ctl.missing.add("tele");
   await call.selectCamera("tele", "environment");
-  expect(notices).toContain("Could not switch camera.");
+  expect(notices).toEqual(["Could not switch camera."]);
   expect(call.getState()).toMatchObject({ camera: true, facing: "user", cameraId: "cam-front" });
-  expect(cams[0].stopped).toBe(false);
+  expect(cams[0].released).toBe(true);
+  expect(peers[0].replaced.at(-1)).toEqual(["camera", cams[1]]);
+});
+
+test("a failed switch with no camera left to open turns the camera off", async () => {
+  const { call, ctl, notices } = await inCall();
+  ctl.missing.add("tele").add("cam-front");
+  await call.selectCamera("tele", "environment");
+  expect(notices).toEqual(["Camera unavailable."]);
+  expect(call.getState()).toMatchObject({ camera: false, localStream: null });
+  expect(framesOf("media-state").at(-1)).toMatchObject({ camera: false });
+});
+
+test("camera off while a failed switch reopens: the camera stays off", async () => {
+  const { call, ctl, cams } = await inCall();
+  ctl.switchFails = true;
+  ctl.deferCam = true;
+  const flip = call.flipCamera();
+  ctl.camWaits[0](); // the switch fails
+  await flush();
+  expect(cams).toHaveLength(2); // reopening
+  await call.setCamera(false);
+  ctl.camWaits[1]();
+  await flip;
+  expect(cams[1].released).toBe(true);
+  expect(call.getState()).toMatchObject({ camera: false, localStream: null });
+});
+
+test("a second flip while a failed switch reopens doesn't lose the camera", async () => {
+  const { call, ctl, cams } = await inCall();
+  ctl.switchFails = true;
+  ctl.deferCam = true;
+  const flip = call.flipCamera();
+  ctl.camWaits[0]();
+  await flush();
+  await call.flipCamera();
+  ctl.camWaits[1]();
+  await flip;
+  expect(cams[1].released).toBe(false);
+  expect(call.getState()).toMatchObject({ camera: true, facing: "environment", cameraId: "cam-back" });
 });
 
 test("of two quick camera picks the newer wins", async () => {
