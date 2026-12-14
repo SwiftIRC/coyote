@@ -62,10 +62,10 @@ function el(tag, attrs = {}, ...kids) {
 const LEVEL_INTERVAL_MS = 150;
 // RMS level (0..1) a stream must exceed to be considered "speaking"; also the
 // floor a tile must beat to steal the highlight, so background hiss stays quiet.
-// ~0.015 (≈ -36 dBFS) lights the outline at a normal conversational level rather
-// than only when raised; below this, an un-suppressed mic's room noise can start
-// triggering it on its own.
-const ACTIVE_THRESHOLD = 0.015;
+// ~0.01 (≈ -40 dBFS) lights the outline for quieter speakers too. The analyser reads
+// 8-bit samples (one step ≈ 0.008), so much lower than this and an un-suppressed
+// mic's room noise starts triggering it on its own.
+const ACTIVE_THRESHOLD = 0.01;
 
 // How long after a peer is REPORTED camera-off the self-heal keeps re-baselining
 // their tile's frame count instead of judging it (see _onCameraProgress).
