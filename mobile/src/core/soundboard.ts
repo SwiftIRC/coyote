@@ -16,6 +16,13 @@ export interface BoardSnapshot {
 }
 
 export const clipId = (id: string): string => `clip:${id}`;
+
+// Whether the soundboard is worth showing: the server gave us a list (null when it has
+// no board or answered with something invalid) and at least one clip hasn't failed to
+// load. A board whose every file 404s would otherwise be a tab of dead buttons.
+export function hasPlayableSounds(snap: BoardSnapshot): boolean {
+  return !!snap.sounds?.some((s) => snap.clips[s.id] !== "failed");
+}
 const idOf = (clip: string): string => clip.replace(/^clip:/, "");
 
 export class Soundboard {

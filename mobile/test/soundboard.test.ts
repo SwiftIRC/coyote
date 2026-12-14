@@ -1,4 +1,4 @@
-import { clipId, Soundboard } from "../src/core/soundboard";
+import { clipId, hasPlayableSounds, Soundboard } from "../src/core/soundboard";
 
 function make(connected = true) {
   const sent: any[] = [];
@@ -79,4 +79,21 @@ test("unavailable hides the board and start refuses", () => {
   board.unavailable();
   expect(board.getSnapshot().sounds).toBeNull();
   expect(board.start("1f680")).toBe("unavailable");
+});
+
+test("hasPlayableSounds: hidden with no board, an empty or invalid list, or every clip failed", () => {
+  const { board } = make();
+  expect(hasPlayableSounds(board.getSnapshot())).toBe(false); // not fetched yet
+  board.unavailable();
+  expect(hasPlayableSounds(board.getSnapshot())).toBe(false); // no board / bad response
+  board.setBoard([], "https://h");
+  expect(hasPlayableSounds(board.getSnapshot())).toBe(false);
+  board.setBoard([{ id: "" }, { nope: 1 }], "https://h");
+  expect(hasPlayableSounds(board.getSnapshot())).toBe(false); // nothing well-formed
+  board.setBoard(LIST, "https://h");
+  expect(hasPlayableSounds(board.getSnapshot())).toBe(true); // still loading counts
+  board.onLoaded(clipId("1f680"), false);
+  expect(hasPlayableSounds(board.getSnapshot())).toBe(true); // one left
+  board.onLoaded(clipId("1f9ea"), false);
+  expect(hasPlayableSounds(board.getSnapshot())).toBe(false); // every file failed
 });

@@ -3,6 +3,7 @@ import { FlatList, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import type { PollResult, PollView } from "../../core/polls";
 import { CHAT_MAX, type ChatEntry, type SendResult } from "../../core/chat";
 import { hhmm } from "../../core/chatText";
+import { hasPlayableSounds } from "../../core/soundboard";
 import { linkSegments } from "../../shared/web";
 import { useChat, usePoll, useSoundboard } from "../hooks";
 import { colors, radius } from "../theme";
@@ -54,7 +55,7 @@ export function ChatSheet({ visible, onClose, send, draft, onDraft, isOp, polls,
   const chat = useChat();
   const poll = usePoll();
   const board = useSoundboard();
-  const hasSounds = !!board.sounds?.length;
+  const hasSounds = hasPlayableSounds(board);
   const [pickedTab, setTab] = useState<"chat" | "poll" | "sounds">("chat");
   const tab = pickedTab === "sounds" && !hasSounds ? "chat" : pickedTab;
   const [text, setText] = useState(draft);
