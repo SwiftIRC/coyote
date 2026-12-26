@@ -472,6 +472,36 @@ func TestSetMediaStateUnknownPeerNoPanic(t *testing.T) {
 	r.SetMediaState("ghost", false, false)
 }
 
+// An emptied ad-hoc room lingers until the registry sweeps it. Whoever arrives first
+// in that window is starting a new call, so they get op just as in a fresh room;
+// people joining while someone is present do not.
+func TestAdhocFirstIntoEmptiedRoomIsOp(t *testing.T) {
+	r := New(Config{Slug: "s", Adhoc: true})
+	join := func(id string) *Participant {
+		p := &Participant{ID: id, Name: id, Role: RoleGuest, Ref: "ref-" + id, Conn: &fakeConn{}}
+		if err := r.Join(p, ""); err != nil {
+			t.Fatalf("join %s: %v", id, err)
+		}
+		return p
+	}
+	join("p1")
+	if p := join("p2"); p.Role != RoleGuest {
+		t.Errorf("second joiner = %q, want guest", p.Role)
+	}
+	r.Leave("p1")
+	if p := join("p3"); p.Role != RoleGuest {
+		t.Errorf("joiner into an occupied room = %q, want guest", p.Role)
+	}
+	r.Leave("p2")
+	r.Leave("p3")
+	if p := join("p4"); p.Role != RoleOp {
+		t.Errorf("first into the emptied room = %q, want op", p.Role)
+	}
+	if p := join("p5"); p.Role != RoleGuest {
+		t.Errorf("second into the reused room = %q, want guest", p.Role)
+	}
+}
+
 func TestChannelRoomDoesNotPromoteFirstJoiner(t *testing.T) {
 	r := New(Config{Slug: "swift", Channel: "#swift"})
 	alice, _ := member("p1", "alice", RoleUser)

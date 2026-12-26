@@ -147,7 +147,6 @@ type Room struct {
 	qualityScreen string
 	emptySince    time.Time
 	startedAt     time.Time // when the room/call began (New); sent as roomAge in Joined
-	hasBeenJoined bool
 	// The soundboard's one playing sound. soundID is the board sound ("" when idle,
 	// so it doubles as the active flag and gates the board for everyone); soundBy is
 	// the starter's participant ID so only they may stop it.
@@ -233,7 +232,10 @@ func (r *Room) Join(p *Participant, password string) error {
 		r.mu.Unlock()
 		return ErrBanned
 	}
-	if r.cfg.Adhoc && !r.hasBeenJoined {
+	// The first person into an EMPTY ad-hoc room is op, not just the first ever: the
+	// Room lingers for GCGrace after a call ends, and someone arriving in that window
+	// would otherwise start a call with no op in it.
+	if r.cfg.Adhoc && len(r.parts) == 0 {
 		p.Role = RoleOp
 		r.rememberOp(p) // an ad-hoc op is a guest — record it so it survives its own reconnect
 	}
@@ -250,7 +252,6 @@ func (r *Room) Join(p *Participant, password string) error {
 			p.Role = RoleOp
 		}
 	}
-	r.hasBeenJoined = true
 	r.joins++
 	p.joinSeq = r.joins
 	if p.Ref != "" {
