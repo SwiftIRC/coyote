@@ -444,3 +444,23 @@ browser in the call to watch the result.
      on a tap, wherever your hand is. Audio-only call: audio moves to the earpiece and
      the screen turns off at your ear. Turn the camera on while on the earpiece: the
      screen no longer blanks near your face; turn it off again: it does.
+
+## Deafen (iOS and Android)
+
+Use a browser that is talking and sharing a tab with audio.
+
+123. **On and off.** Set the browser's volume to 150% (long-press its tile), then ☰ →
+     Deafen: the voice and the shared tab's audio both go silent, and "🔇 Deafened · Tap to
+     hear" shows. The browser still hears you. Tap the pill: both come back, the voice still
+     boosted. Without deafen, the volume sheet and the full-screen share's slider still work,
+     and closing the share puts it back to 100%.
+124. **The pill stays.** While deafened with the menu hidden, the pill drops to the bottom
+     edge and stays. Share your screen too: the two pills stack, both tappable. Open the
+     browser's share full screen: its volume line says "Deafened", and closing it stays silent.
+125. **New arrivals and reconnects.** While deafened, have someone else join and talk: silent.
+     On Android go Home into PiP first, then have another join: silent. Airplane mode for 5 s
+     and back: still deafened, still silent.
+126. **Sounds.** While deafened, a soundboard clip started from the browser is silent (and
+     stops at once if it was already playing) but still locks the board; one you start plays,
+     and the board unlocks when it ends. Join and leave chimes still sound.
+127. **Fresh start.** Leave while deafened and join again: you can hear everyone.

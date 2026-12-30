@@ -14,8 +14,9 @@ const MESSAGES: Partial<Record<RenameResult, string>> = {
   offline: "Not connected — name not changed.",
 };
 
-export function MoreSheet({ visible, onClose, name, rename, isOp, onNewPoll, dataSaver, onDataSaver, hideSelf, onHideSelf, locked, quality, mod, share, canShare, onShare, onStopShare, onBackground }: {
+export function MoreSheet({ visible, onClose, name, rename, isOp, onNewPoll, deafened, onDeafen, dataSaver, onDataSaver, hideSelf, onHideSelf, locked, quality, mod, share, canShare, onShare, onStopShare, onBackground }: {
   visible: boolean; onClose(): void; name: string; rename(n: string): RenameResult; isOp: boolean; onNewPoll(): void;
+  deafened: boolean; onDeafen(v: boolean): void;
   dataSaver: boolean; onDataSaver(v: boolean): void; hideSelf: boolean; onHideSelf(v: boolean): void;
   locked: boolean; quality: { camera: string; screen: string };
   share: ShareStatus; canShare: boolean; onShare(): void; onStopShare(): void; onBackground(): void;
@@ -80,6 +81,8 @@ export function MoreSheet({ visible, onClose, name, rename, isOp, onNewPoll, dat
         </View>
       ) : (
       <View style={styles.body}>
+        <Toggle label="Deafen" value={deafened} onChange={onDeafen} />
+        <Text style={styles.msg}>Silences everyone. They can still hear you.</Text>
         <Text style={styles.label}>Name</Text>
         <View style={styles.row}>
           <TextInput

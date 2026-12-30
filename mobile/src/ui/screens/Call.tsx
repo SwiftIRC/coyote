@@ -13,11 +13,12 @@ import { selectInput, selectOutput, setCallVideo, startCallAudio, stopCallAudio,
 import { setImmersive } from "../../native/immersive";
 import { setPip, watchPip, watchPipActions } from "../../native/pip";
 import { useCall } from "../CallContext";
-import { useAutoHide, useBackground, useChat, useModeration, useReactions, usePoll, useScreenReader, useScreenShare, useVolumes } from "../hooks";
+import { useAutoHide, useBackground, useChat, useDeafened, useModeration, useReactions, usePoll, useScreenReader, useScreenShare, useVolumes } from "../hooks";
 import { Banner } from "../components/Banner";
 import { DevicesSheet } from "../components/DevicesSheet";
 import { BackgroundSheet } from "../components/BackgroundSheet";
 import { ChatSheet } from "../components/ChatSheet";
+import { DeafenedPill } from "../components/DeafenedPill";
 import { DebugOverlay } from "../components/DebugOverlay";
 import { PollForm } from "../components/PollForm";
 import { loadPrefs, savePrefs } from "../../native/storage";
@@ -61,6 +62,7 @@ export function Call() {
   const chat = useChat();
   const pollNow = usePoll();
   const volumes = useVolumes();
+  const deafened = useDeafened();
   const mod = useModeration();
   const share = useScreenShare();
   const bg = useBackground();
@@ -271,6 +273,7 @@ export function Call() {
   const rows = Math.max(1, Math.ceil(tiles.length / cols));
   const tileW = Math.floor(width / cols);
   const tileH = Math.floor(gridH / rows);
+  const pillBottom = insets.bottom + 8 + (chrome.visible ? CONTROLS_H : 0);
   const viewed = viewedFor(people, viewing, state.dataSaver);
   const current = selectedOutput(routes);
   const pickRoute = (id: string) => {
@@ -333,7 +336,10 @@ export function Call() {
         <Banner inset={insets.top} kind={state.banner} notices={notices} />
         {debug ? <DebugOverlay top={insets.top + 44} left={insets.left + 4} /> : null}
         {share.status === "sharing" ? (
-          <SharingPill bottom={insets.bottom + 8 + (chrome.visible ? CONTROLS_H : 0)} onStop={() => call()?.screenShare.stop("user")} />
+          <SharingPill bottom={pillBottom} onStop={() => call()?.screenShare.stop("user")} />
+        ) : null}
+        {deafened ? (
+          <DeafenedPill bottom={pillBottom + (share.status === "sharing" ? 44 : 0)} onPress={() => call()?.setDeafened(false)} />
         ) : null}
         <Animated.View
           style={[styles.react, { bottom: insets.bottom + 8 + CONTROLS_H, right: insets.right + 12, opacity: fade }]}
@@ -409,6 +415,8 @@ export function Call() {
             unlock: () => call()?.moderation.unlock() ?? "offline",
             setQuality: (t, tier) => call()?.moderation.setQuality(t, tier) ?? "offline",
           }}
+          deafened={deafened}
+          onDeafen={(v) => call()?.setDeafened(v)}
           dataSaver={state.dataSaver}
           onDataSaver={(v) => { call()?.setDataSaver(v); savePrefs({ dataSaver: v }).catch(() => {}); }}
           hideSelf={hideSelf}
@@ -456,7 +464,7 @@ export function Call() {
           }}
         />
         <ScreenViewer v={viewed} onClose={() => setViewing(null)} isOp={state.role === "op"} onStopShare={(id) => call()?.moderation.stopShare(id) ?? "offline"}
-          onVolume={(id, x) => call()?.listening.setShareVolume(id, x)} />
+          onVolume={(id, x) => call()?.listening.setShareVolume(id, x)} deafened={deafened} />
       </View>
     </View>
   );

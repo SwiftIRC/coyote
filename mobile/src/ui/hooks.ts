@@ -79,6 +79,11 @@ export function useVolumes(): Record<string, number> {
   return useStore(call()?.volumes ?? null, EMPTY_VOLUMES);
 }
 
+export function useDeafened(): boolean {
+  const { call } = useCall();
+  return useStore(call()?.listening ?? null, false);
+}
+
 const EMPTY_BG: BgSnapshot = { selected: "none", applied: "none", busy: false, scenes: [], scenesState: "idle" };
 
 export function useBackground(): BgSnapshot {

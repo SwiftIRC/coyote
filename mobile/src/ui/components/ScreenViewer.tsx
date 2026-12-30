@@ -13,9 +13,9 @@ const dist = (t: ReadonlyArray<{ pageX: number; pageY: number }>) => Math.hypot(
 // Full-screen share or camera: pinch to zoom, drag to pan, ⟲ rotates 90° (for a
 // landscape share with the phone held upright, or rotation locked). A share also gets a volume slider when it has audio, and
 // Stop share for ops.
-export function ScreenViewer({ v, onClose, isOp, onStopShare, onVolume }: {
+export function ScreenViewer({ v, onClose, isOp, onStopShare, onVolume, deafened }: {
   v: { kind: "screen" | "camera"; p: Participant } | null; onClose(): void; isOp: boolean; onStopShare(id: string): ModResult;
-  onVolume(id: string, volume: number): void;
+  onVolume(id: string, volume: number): void; deafened: boolean;
 }) {
   const p = v?.p ?? null;
   const screen = v?.kind === "screen";
@@ -129,7 +129,7 @@ export function ScreenViewer({ v, onClose, isOp, onStopShare, onVolume }: {
       ) : null}
       {screenAudio ? (
         <View style={[styles.bottom, { bottom: insets.bottom + 12 }]}>
-          <Text style={styles.vol}>Volume {Math.round(volume * 100)}%</Text>
+          <Text style={styles.vol}>Volume {Math.round(volume * 100)}%{deafened ? " · Deafened" : ""}</Text>
           <Slider value={volume} min={0} max={2} step={0.05} onChange={(x) => { setVolume(x); onVolume(p.id, x); }} accessibilityLabel="Screen share volume" />
         </View>
       ) : null}
