@@ -455,7 +455,8 @@ export function Call() {
             ban: (id) => call()?.moderation.ban(id) ?? "offline",
           }}
         />
-        <ScreenViewer v={viewed} onClose={() => setViewing(null)} isOp={state.role === "op"} onStopShare={(id) => call()?.moderation.stopShare(id) ?? "offline"} />
+        <ScreenViewer v={viewed} onClose={() => setViewing(null)} isOp={state.role === "op"} onStopShare={(id) => call()?.moderation.stopShare(id) ?? "offline"}
+          onVolume={(id, x) => call()?.listening.setShareVolume(id, x)} />
       </View>
     </View>
   );

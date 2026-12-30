@@ -4,7 +4,6 @@ import { RTCView } from "react-native-webrtc";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MOD_RESULT_TEXT, type ModResult } from "../../core/moderation";
 import type { Participant } from "../../core/roster";
-import { setStreamVolume } from "../../native/volume";
 import { colors } from "../theme";
 import { Slider } from "./Slider";
 
@@ -14,8 +13,9 @@ const dist = (t: ReadonlyArray<{ pageX: number; pageY: number }>) => Math.hypot(
 // Full-screen share or camera: pinch to zoom, drag to pan, ⟲ rotates 90° (for a
 // landscape share with the phone held upright, or rotation locked). A share also gets a volume slider when it has audio, and
 // Stop share for ops.
-export function ScreenViewer({ v, onClose, isOp, onStopShare }: {
+export function ScreenViewer({ v, onClose, isOp, onStopShare, onVolume }: {
   v: { kind: "screen" | "camera"; p: Participant } | null; onClose(): void; isOp: boolean; onStopShare(id: string): ModResult;
+  onVolume(id: string, volume: number): void;
 }) {
   const p = v?.p ?? null;
   const screen = v?.kind === "screen";
@@ -51,15 +51,16 @@ export function ScreenViewer({ v, onClose, isOp, onStopShare }: {
   }, [id, g, scale, tx, ty]);
 
   const screenAudio = screen ? p?.screenAudio ?? null : null;
-  useEffect(() => {
-    setStreamVolume(screenAudio, volume);
-  }, [screenAudio, volume]);
-
   // Closing (or switching) the viewer puts the share's audio back to 100%, so a
   // boosted or muted level does not linger on the tile with no control.
+  // The callback is read through a ref: a new one each render must not trigger the reset.
+  const onVolumeRef = useRef(onVolume);
+  onVolumeRef.current = onVolume;
+  const shareId = screen ? p?.id : undefined;
   useEffect(() => {
-    return () => setStreamVolume(screenAudio, 1);
-  }, [screenAudio]);
+    if (!shareId) return;
+    return () => onVolumeRef.current(shareId, 1);
+  }, [shareId]);
 
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -129,7 +130,7 @@ export function ScreenViewer({ v, onClose, isOp, onStopShare }: {
       {screenAudio ? (
         <View style={[styles.bottom, { bottom: insets.bottom + 12 }]}>
           <Text style={styles.vol}>Volume {Math.round(volume * 100)}%</Text>
-          <Slider value={volume} min={0} max={2} step={0.05} onChange={setVolume} accessibilityLabel="Screen share volume" />
+          <Slider value={volume} min={0} max={2} step={0.05} onChange={(x) => { setVolume(x); onVolume(p.id, x); }} accessibilityLabel="Screen share volume" />
         </View>
       ) : null}
     </Modal>

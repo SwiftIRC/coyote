@@ -97,3 +97,42 @@ test("hasPlayableSounds: hidden with no board, an empty or invalid list, or ever
   board.onLoaded(clipId("1f9ea"), false);
   expect(hasPlayableSounds(board.getSnapshot())).toBe(false); // every file failed
 });
+
+test("deafened: someone else's clip locks the board without playing", () => {
+  const { board, clips } = make();
+  board.setBoard(LIST, "https://h");
+  board.onLoaded(clipId("1f9ea"), true);
+  board.setDeafened(true);
+  board.onSound({ type: "sound", action: "start", id: "1f9ea", by: "Alice" });
+  expect(clips.plays).toEqual([]);
+  expect(board.getSnapshot().playing).toEqual({ id: "1f9ea", mine: false });
+});
+
+test("deafened: our own clip plays and its end sends stop", () => {
+  const { board, sent, clips } = make();
+  board.setBoard(LIST, "https://h");
+  board.onLoaded(clipId("1f680"), true);
+  board.setDeafened(true);
+  board.start("1f680");
+  board.onSound({ type: "sound", action: "start", id: "1f680", by: "Ryan" });
+  expect(clips.plays).toEqual(["clip:1f680"]);
+  board.onEnded(clipId("1f680"));
+  expect(sent.at(-1)).toEqual({ type: "sound", action: "stop", id: "1f680" });
+});
+
+test("deafening mid-clip stops someone else's but not ours", () => {
+  const theirs = make();
+  theirs.board.setBoard(LIST, "https://h");
+  theirs.board.onLoaded(clipId("1f9ea"), true);
+  theirs.board.onSound({ type: "sound", action: "start", id: "1f9ea", by: "Alice" });
+  theirs.board.setDeafened(true);
+  expect(theirs.clips.stops).toEqual(["clip:1f9ea"]);
+
+  const ours = make();
+  ours.board.setBoard(LIST, "https://h");
+  ours.board.onLoaded(clipId("1f680"), true);
+  ours.board.start("1f680");
+  ours.board.onSound({ type: "sound", action: "start", id: "1f680", by: "Ryan" });
+  ours.board.setDeafened(true);
+  expect(ours.clips.stops).toEqual([]);
+});

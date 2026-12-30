@@ -46,6 +46,7 @@ class FakePeer {
 
 function setup(opts: { micDenied?: boolean; camDenied?: boolean } = {}) {
   const clipCalls: string[] = [];
+  const levels: Record<string, number> = {}; // last listening volume by stream id
   let board: unknown[] | null = [{ id: "1f680", label: "🚀", src: "/v/x/sounds/board/1f680.mp3" }];
   FakeSocket.all = [];
   const timers = new FakeTimers();
@@ -119,6 +120,7 @@ function setup(opts: { micDenied?: boolean; camDenied?: boolean } = {}) {
     timers,
     now: () => timers.now,
     playChime: (n) => chimes.push(n),
+    setVolume: (s, v) => { levels[s.id] = v; },
     clips: { load: (id) => clipCalls.push(`load ${id}`), play: (id) => clipCalls.push(`play ${id}`), stop: (id) => clipCalls.push(`stop ${id}`) },
     fetchBoard: async () => board,
     screen: {
@@ -144,7 +146,7 @@ function setup(opts: { micDenied?: boolean; camDenied?: boolean } = {}) {
     notice: (t) => notices.push(t),
     selfRenamed: (n) => renames.push(n),
   });
-  return { call, timers, peers, system, notices, ends, states, mics, cams, camChoices, screens, effects, ctl, chimes, renames, clipCalls, setBoard: (b: unknown[] | null) => { board = b; } };
+  return { call, timers, peers, system, notices, ends, states, mics, cams, camChoices, screens, effects, ctl, chimes, renames, clipCalls, levels, setBoard: (b: unknown[] | null) => { board = b; } };
 }
 
 const req = (over: Partial<JoinRequest> = {}): JoinRequest => ({
@@ -1292,4 +1294,38 @@ test("cameras: polling stops when the call ends", async () => {
   t.timers.advance(30_000);
   await flush();
   expect(t.ctl.listCalls).toBe(n);
+});
+
+test("deafen: late joiners and a reconnect's new streams are silent; chimes and mic unchanged", async () => {
+  const { call, peers, chimes, timers, levels } = await inCall();
+  const sentBefore = FakeSocket.all.flatMap((s) => s.sent).length;
+  const mic = call.getState().mic;
+  call.setDeafened(true);
+  expect(FakeSocket.all.flatMap((s) => s.sent)).toHaveLength(sentBefore);
+  sock().receive({ type: "peer-joined", id: "p9", name: "Bob", role: "user", mic: true, camera: false, ref: "rb" });
+  const late = new FakeStream([]);
+  peers[0].events.remoteTrack({ participantId: "p9", kind: "mic", stream: late });
+  expect(levels[late.id]).toBe(0);
+  expect(chimes).toContain("join");
+  sock().drop();
+  timers.advance(500);
+  sock().open();
+  sock().receive(joined({ peers: [{ id: "p10", name: "Bob", role: "user", mic: true, camera: false, ref: "rb" }] }));
+  await flush();
+  const again = new FakeStream([]);
+  peers[peers.length - 1].events.remoteTrack({ participantId: "p10", kind: "mic", stream: again });
+  expect(levels[again.id]).toBe(0);
+  expect(call.listening.getSnapshot()).toBe(true);
+  expect(call.getState().mic).toBe(mic);
+  call.setDeafened(false);
+  expect(levels[again.id]).toBe(1);
+});
+
+test("deafen reaches the soundboard", async () => {
+  const t = await inCall();
+  await flush();
+  t.call.soundboard.onLoaded("clip:1f680", true);
+  t.call.setDeafened(true);
+  sock().receive({ type: "sound", action: "start", id: "1f680", by: "Alice" });
+  expect(t.clipCalls).not.toContain("play clip:1f680");
 });

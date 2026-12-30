@@ -1,8 +1,7 @@
-import React, { memo, useEffect } from "react";
+import React, { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { RTCView } from "react-native-webrtc";
 import type { Participant } from "../../core/roster";
-import { setStreamVolume } from "../../native/volume";
 import { colors } from "../theme";
 import type { Floating } from "../../core/reactions";
 import { HAND } from "../../shared/web";
@@ -12,9 +11,6 @@ import { ReactionFloat } from "./ReactionFloat";
 export const Tile = memo(function TileView({ p, width, height, volume, dataSaver, reactions, onPress, onLongPress }: {
   p: Participant; width: number; height: number; volume: number; dataSaver: boolean; reactions?: Floating[]; onPress?(): void; onLongPress(): void;
 }) {
-  useEffect(() => {
-    setStreamVolume(p.audio, volume);
-  }, [p.audio, volume]);
   const showVideo = !dataSaver && p.camera && p.video?.toURL;
   return (
     <Pressable

@@ -20,6 +20,7 @@ import { Reactions } from "./reactions";
 import { discard, ScreenShare, type ScreenCapturePort } from "./screenShare";
 import type { Frame, Kind, Logger, StreamLike, Timers, TrackLike } from "./types";
 import { Volumes } from "./volumes";
+import { Listening } from "./listening";
 import type { Camera } from "./cameras";
 
 export type Facing = "user" | "environment";
@@ -61,6 +62,7 @@ export interface CallDeps {
   timers: Timers;
   now(): number; // ms, wall clock
   playChime(n: ChimeName): void;
+  setVolume(stream: StreamLike, volume: number): void; // 0–2; 1 = 100%
   clips: ClipPort;
   fetchBoard(origin: string): Promise<unknown[] | null>;
   screen: ScreenCapturePort;
@@ -136,6 +138,7 @@ export class Call {
   readonly screenShare: ScreenShare;
   readonly background: Backgrounds;
   readonly volumes = new Volumes();
+  readonly listening: Listening;
   private boardRequested = false;
   private chimes: Chimes;
   private pendingRename: string | null = null;
@@ -184,7 +187,11 @@ export class Call {
   }
 
   constructor(private deps: CallDeps, private events: CallEvents) {
-    this.roster.subscribe(() => this.update({ participants: this.roster.list() }));
+    this.listening = new Listening((s, v) => deps.setVolume(s, v), this.volumes, () => this.roster.list());
+    this.roster.subscribe(() => {
+      this.listening.apply();
+      this.update({ participants: this.roster.list() });
+    });
     this.chat = new ChatLog((type, fields) => this.trySend(type, fields), () => deps.now());
     this.polls = new Polls((type, fields) => this.trySend(type, fields), () => this.state.role === "op");
     this.moderation = new Moderation((type, fields) => this.trySend(type, fields), () => this.state.role === "op");
@@ -210,6 +217,13 @@ export class Call {
 
   getState(): CallState {
     return this.state;
+  }
+
+  // Silences everything we hear except chimes and our own soundboard clips. Local only:
+  // nobody is told, our mic is untouched, and it lasts until turned off or the call ends.
+  setDeafened(on: boolean): void {
+    this.listening.setDeafened(on);
+    this.soundboard.setDeafened(on);
   }
 
   async join(req: JoinRequest): Promise<void> {

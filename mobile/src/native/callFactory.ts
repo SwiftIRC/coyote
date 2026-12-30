@@ -10,6 +10,7 @@ import { watchLifecycle } from "./lifecycle";
 import { loadClip, onSoundEnded, onSoundLoaded, playChime, playClip, stopClip } from "./sounds";
 import { screenCapture } from "./screenCapture";
 import { createSystemCall } from "./systemCall";
+import { setStreamVolume } from "./volume";
 import { createCandidate, createPeerConnection, createStream, media, videoCodecs } from "./webrtc";
 
 const timers = {
@@ -36,6 +37,7 @@ export function createCall(events: CallEvents): { call: Call; dispose(): void } 
     timers,
     now: () => Date.now(),
     playChime,
+    setVolume: setStreamVolume,
     clips: { load: loadClip, play: playClip, stop: stopClip },
     fetchBoard: (origin) => fetchSoundboard(fetch, origin),
     screen: screenCapture,

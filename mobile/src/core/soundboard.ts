@@ -28,6 +28,7 @@ const idOf = (clip: string): string => clip.replace(/^clip:/, "");
 export class Soundboard {
   private snap: BoardSnapshot = { sounds: null, playing: null, clips: {} };
   private requested: string | null = null;
+  private deafened = false;
   private listeners = new Set<() => void>();
 
   constructor(private sender: Sender, private clips: ClipPort) {}
@@ -57,12 +58,19 @@ export class Soundboard {
     if (m.action === "start") {
       const mine = this.requested === id;
       this.requested = null;
-      if (this.snap.clips[id] === "ready") this.clips.play(clipId(id));
+      // Ours plays even while deafened: its natural end is what sends stop and frees the board.
+      if (this.snap.clips[id] === "ready" && (mine || !this.deafened)) this.clips.play(clipId(id));
       this.set({ ...this.snap, playing: { id, mine } });
     } else if (m.action === "stop") {
       if (this.snap.playing) this.clips.stop(clipId(this.snap.playing.id));
       this.set({ ...this.snap, playing: null });
     }
+  }
+
+  setDeafened(on: boolean): void {
+    this.deafened = on;
+    const p = this.snap.playing;
+    if (on && p && !p.mine) this.clips.stop(clipId(p.id));
   }
 
   onEnded(clip: string): void {
