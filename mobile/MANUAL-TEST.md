@@ -455,8 +455,10 @@ Use a browser that is talking and sharing a tab with audio.
      boosted. Without deafen, the volume sheet and the full-screen share's slider still work,
      and closing the share puts it back to 100%.
 124. **The pill stays.** While deafened with the menu hidden, the pill drops to the bottom
-     edge and stays. Share your screen too: the two pills stack, both tappable. Open the
-     browser's share full screen: its volume line says "Deafened", and closing it stays silent.
+     edge and stays; tapping it there works first time. With the menu up it sits above the
+     reaction button, not under it, also with the phone's text size at its largest. Share
+     your screen too: the two pills stack, both tappable. Open the browser's camera, then its
+     share, full screen: the pill shows there too, and works. Closing the share stays silent.
 125. **New arrivals and reconnects.** While deafened, have someone else join and talk: silent.
      On Android go Home into PiP first, then have another join: silent. Airplane mode for 5 s
      and back: still deafened, still silent.

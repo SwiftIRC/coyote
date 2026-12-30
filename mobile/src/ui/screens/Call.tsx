@@ -40,6 +40,7 @@ import type { RootStack } from "../navigation";
 import { colors } from "../theme";
 
 const CONTROLS_H = 92;
+const REACT_ROW_H = 52; // the reaction button above the controls, with a gap
 const warn = (what: string) => (e: unknown) => console.warn(`${what} failed`, e);
 
 export function Call() {
@@ -335,12 +336,14 @@ export function Call() {
         <SelfView inset={insets.top} mirror={mirror} onMirror={() => setMirrorFlip((f) => toggleFlip(state.facing, state.cameraId, f))} stream={state.camera && !hideSelf ? state.localStream : null} onFlip={() => { call()?.flipCamera().catch(warn("flip camera")); }} />
         <Banner inset={insets.top} kind={state.banner} notices={notices} />
         {debug ? <DebugOverlay top={insets.top + 44} left={insets.left + 4} /> : null}
-        {share.status === "sharing" ? (
-          <SharingPill bottom={pillBottom} onStop={() => call()?.screenShare.stop("user")} />
-        ) : null}
-        {deafened ? (
-          <DeafenedPill bottom={pillBottom + (share.status === "sharing" ? 44 : 0)} onPress={() => call()?.setDeafened(false)} />
-        ) : null}
+        {/* The deafened pill clears the reaction button's row, which it would otherwise run
+            under on a narrow phone or with large text: a stray tap there raises your hand. */}
+        <View style={[styles.pills, { bottom: pillBottom }]} pointerEvents="box-none">
+          {deafened ? <DeafenedPill onPress={() => call()?.setDeafened(false)} /> : null}
+          <View style={[styles.pillRow, chrome.visible && { minHeight: REACT_ROW_H }]} pointerEvents="box-none">
+            {share.status === "sharing" ? <SharingPill onStop={() => call()?.screenShare.stop("user")} /> : null}
+          </View>
+        </View>
         <Animated.View
           style={[styles.react, { bottom: insets.bottom + 8 + CONTROLS_H, right: insets.right + 12, opacity: fade }]}
           pointerEvents={chrome.visible ? "box-none" : "none"}
@@ -464,7 +467,7 @@ export function Call() {
           }}
         />
         <ScreenViewer v={viewed} onClose={() => setViewing(null)} isOp={state.role === "op"} onStopShare={(id) => call()?.moderation.stopShare(id) ?? "offline"}
-          onVolume={(id, x) => call()?.listening.setShareVolume(id, x)} deafened={deafened} />
+          onVolume={(id, x) => call()?.listening.setShareVolume(id, x)} deafened={deafened} onUndeafen={() => call()?.setDeafened(false)} />
       </View>
     </View>
   );
@@ -475,6 +478,8 @@ const styles = StyleSheet.create({
   area: { flex: 1 },
   top: { position: "absolute", height: 40 },
   react: { position: "absolute" },
+  pills: { position: "absolute", left: 0, right: 0, gap: 10 },
+  pillRow: { justifyContent: "flex-end" },
   selfReactions: { position: "absolute", width: 120, height: 200 },
   controls: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(17,18,20,0.85)" },
   grid: { flexDirection: "row", flexWrap: "wrap", alignContent: "flex-start" },

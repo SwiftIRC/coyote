@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MOD_RESULT_TEXT, type ModResult } from "../../core/moderation";
 import type { Participant } from "../../core/roster";
 import { colors } from "../theme";
+import { DeafenedPill } from "./DeafenedPill";
 import { Slider } from "./Slider";
 
 const MAX_ZOOM = 5;
@@ -13,9 +14,9 @@ const dist = (t: ReadonlyArray<{ pageX: number; pageY: number }>) => Math.hypot(
 // Full-screen share or camera: pinch to zoom, drag to pan, ⟲ rotates 90° (for a
 // landscape share with the phone held upright, or rotation locked). A share also gets a volume slider when it has audio, and
 // Stop share for ops.
-export function ScreenViewer({ v, onClose, isOp, onStopShare, onVolume, deafened }: {
+export function ScreenViewer({ v, onClose, isOp, onStopShare, onVolume, deafened, onUndeafen }: {
   v: { kind: "screen" | "camera"; p: Participant } | null; onClose(): void; isOp: boolean; onStopShare(id: string): ModResult;
-  onVolume(id: string, volume: number): void; deafened: boolean;
+  onVolume(id: string, volume: number): void; deafened: boolean; onUndeafen(): void;
 }) {
   const p = v?.p ?? null;
   const screen = v?.kind === "screen";
@@ -127,12 +128,15 @@ export function ScreenViewer({ v, onClose, isOp, onStopShare, onVolume, deafened
           {stopMsg ? <Text style={styles.vol}>{stopMsg}</Text> : null}
         </View>
       ) : null}
-      {screenAudio ? (
-        <View style={[styles.bottom, { bottom: insets.bottom + 12 }]}>
-          <Text style={styles.vol}>Volume {Math.round(volume * 100)}%{deafened ? " · Deafened" : ""}</Text>
+      <View style={[styles.bottom, { bottom: insets.bottom + 12 }]} pointerEvents="box-none">
+        {deafened ? <DeafenedPill onPress={onUndeafen} /> : null}
+        {screenAudio ? (
+        <View style={styles.volBox}>
+          <Text style={styles.vol}>Volume {Math.round(volume * 100)}%</Text>
           <Slider value={volume} min={0} max={2} step={0.05} onChange={(x) => { setVolume(x); onVolume(p.id, x); }} accessibilityLabel="Screen share volume" />
         </View>
-      ) : null}
+        ) : null}
+      </View>
     </Modal>
   );
 }
@@ -146,6 +150,7 @@ const styles = StyleSheet.create({
   btnText: { color: colors.text, fontSize: 20 },
   stopWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", gap: 4 },
   stop: { paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: colors.danger, alignItems: "center", justifyContent: "center" },
-  bottom: { position: "absolute", left: 20, right: 20, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 12, padding: 12 },
+  bottom: { position: "absolute", left: 20, right: 20, gap: 10 },
+  volBox: { backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 12, padding: 12 },
   vol: { color: colors.text, marginBottom: 4 },
 });
